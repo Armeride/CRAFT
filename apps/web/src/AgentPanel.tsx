@@ -352,7 +352,7 @@ export function AgentPanel({
         {t(busy ? "agent.starting" : "agent.start")}
       </button>
       {executions.map((execution) => {
-        const usage = execution.events.findLast(
+        const usage = execution.metrics?.usage ?? execution.events.findLast(
           (event) => event.type === "usage.updated",
         )?.usage;
         return (
@@ -440,13 +440,27 @@ export function AgentPanel({
             {usage && (
               <p className="helper-text">
                 {t("agent.usage", {
-                  input: number(usage["inputTokens"] ?? 0),
-                  output: number(usage["outputTokens"] ?? 0),
+                  input: usage["inputTokens"] === undefined ? "—" : number(usage["inputTokens"]),
+                  output: usage["outputTokens"] === undefined ? "—" : number(usage["outputTokens"]),
                 })}
               </p>
             )}
+            {execution.metrics?.elapsedMs !== undefined && (
+              <p className="helper-text">{t("agent.elapsed", { ms: number(execution.metrics.elapsedMs) })}</p>
+            )}
             <details>
               <summary>{t("agent.events")}</summary>
+              <ul>
+                {execution.metrics?.tools.map((row) => (
+                  <li key={row.name}>
+                    <code>{row.name}</code>{" "}
+                    {t("agent.toolMetrics", {
+                      calls: number(row.calls), failed: number(row.failures),
+                      total: number(row.totalMs), max: number(row.maxMs),
+                    })}
+                  </li>
+                ))}
+              </ul>
               <ul>
                 {execution.events
                   .filter((event) => event.tool)
@@ -455,6 +469,7 @@ export function AgentPanel({
                     <li key={event.sequence}>
                       {t("agent.event." + event.type)} ·{" "}
                       <code>{event.tool}</code>
+                      {event.durationMs !== undefined && ` · ${number(event.durationMs)} ms`}
                       {event.code && (
                         <div>
                           <p>{t("errors." + event.code, {

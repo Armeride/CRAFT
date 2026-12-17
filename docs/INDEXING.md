@@ -31,6 +31,8 @@ source_files에는 정확한 raw bytes/hash를 저장하고 다시 읽을 때 �
 
 앱 writer는 쓰기 완료 시 worktree별 source epoch를 갱신한다. 외부 편집은 조회/status/명시 rebuild의 파일 hash 대조로 감지하고 조회 시 자동 refresh한다. 독립 background watcher는 아직 없으며 단계 5에서 갱신 힌트로 연결한다. 정확성은 watcher 이벤트에 의존하지 않는다. 중요한 query는 원본 전후 검사를 수행한다.
 
+[작업 013](tasks/013-agent-snapshot-reuse.md)부터 고정 basis는 ProjectIndex 인스턴스에서 커밋 파일을 재사용한다. 매번 작업 범위와 Git 저장소·커밋을 확인하고 replace ref가 있으면 재사용하지 않는다. working은 조회 전후 전체 검사로 변경을 확인한다. MCP의 조회 근거와 현재 초안은 조회 종료 시 검증된 같은 파일에서 읽는다. 별도의 쓰기 요청은 최신 파일과 expectedSnapshot을 다시 대조한다.
+
 | 상태/오류 | 동작 |
 |---|---|
 | fresh / rebuilding / stale / invalid_source | 현재 원본과 generation의 관계를 응답에 표시 |

@@ -98,6 +98,10 @@ test("model-free instruction streams into the working document, stays an unselec
     "Complete · review required",
     { timeout: 45000 },
   );
+  const execution = page.locator(".agent-execution");
+  await expect(execution).toContainText(/Elapsed [\d,]+ ms/);
+  await execution.locator("details > summary").click();
+  await expect(execution.locator("li").filter({ hasText: /context\.build Calls 1 · Failed 0/ })).toBeVisible();
   await page
     .locator(".topbar")
     .getByRole("button", { name: "Settings", exact: true })
@@ -113,6 +117,8 @@ test("model-free instruction streams into the working document, stays an unselec
     "완료 · 사용자 검토 필요",
     { timeout: 45000 },
   );
+  await expect(execution).toContainText(/실행 시간 [\d,]+ms/);
+  await expect(execution).toContainText("project.validate 1회 · 실패 0회");
   await expect(
     page.getByText("결과와 조회 근거를 체크포인트에 보존했습니다.", {
       exact: true,

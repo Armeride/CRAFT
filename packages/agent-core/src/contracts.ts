@@ -70,11 +70,17 @@ export interface AgentEvent {
   code?: string;
   request?: AgentRequest;
   usage?: Record<string, number>;
+  durationMs?: number;
 }
 
 import type { Perspective } from '../../domain/src/story-contracts.js';
 
 export interface AgentExecution {
+  metrics?: {
+    elapsedMs?: number;
+    usage?: Record<string, number>;
+    tools: { name: string; calls: number; failures: number; totalMs: number; maxMs: number }[];
+  };
   version: 1;
   id: string;
   runId: string;

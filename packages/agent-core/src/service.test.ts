@@ -58,6 +58,85 @@ async function until(
 }
 
 describe("bound agent execution and preservation", () => {
+  it("keeps batch alternatives bound to the same source and inherits its metadata", async () => {
+    const f = await setup({ execute: context => pause(120000, context.signal) });
+    const source = { entityId: "ent_overview", revisionId: "rev_overview_a" };
+    await f.tasks.saveDraft(f.run.runId, "ui-context.json", JSON.stringify({ version: 1, source }), null);
+    const started = await f.service.start(f.run.runId, {
+      requestId: randomUUID(), provider: "fake", prompt: "Alternative drafts",
+    }, "http://127.0.0.1:4173");
+    const before = await f.tasks.project(f.run.runId);
+    const items = ["one", "two"].map(temporaryId => ({ temporaryId, title: temporaryId, body: temporaryId }));
+    const request = { requestId: randomUUID(), expectedSnapshot: before.fingerprint, items };
+    await expect(f.service.callTool(started.id, "changes.proposeBatch", {
+      ...request, items: items.map(item => ({ ...item, entityId: "ent_other" })),
+    })).rejects.toThrow("REQUEST_INVALID");
+    await expect(f.service.callTool(started.id, "changes.proposeBatch", request)).resolves.toMatchObject({
+      items: items.map(({ temporaryId }) => ({ temporaryId, entityId: source.entityId })),
+    });
+    const saved = await f.tasks.project(f.run.runId);
+    expect(saved.entities.size).toBe(before.entities.size);
+    const original = before.entities.get(source.entityId)?.revisions;
+    const revisions = saved.entities.get(source.entityId)?.revisions;
+    const added = [...(revisions?.values() ?? [])].filter(row => !original?.has(row.meta.revision_id));
+    expect(added).toHaveLength(2);
+    for (const row of added) {
+      expect(row.meta.parents).toEqual([source.revisionId]);
+      expect(row.meta.references).toEqual(original?.get(source.revisionId)?.meta.references);
+    }
+    await f.service.cancel(started.id);
+    await f.service.wait(started.id);
+  }, 180000);
+
+  it("reads one ordered snapshot and atomically preserves linked drafts across retries", async () => {
+    const f = await setup({ execute: context => pause(120000, context.signal) });
+    const started = await f.service.start(f.run.runId, {
+      requestId: randomUUID(), provider: "fake", prompt: "Batch acceptance",
+    }, "http://127.0.0.1:4173");
+    const tool = (name: string, args: Record<string, unknown>) => f.service.callTool(started.id, name, args);
+    const target = { entityId: "ent_overview", revisionId: "rev_overview_a" };
+    const before = await f.tasks.project(f.run.runId);
+    const read = await tool("entity.getMany", {
+      targets: [target, { ...target, revisionId: "rev_absent" }, target],
+    });
+    expect(read).toMatchObject({
+      workingFingerprint: before.fingerprint,
+      data: [{ data: target }, { code: "REVISION_NOT_FOUND" }, { data: target }],
+    });
+    await expect(tool("entity.getMany", { targets: Array.from({ length: 33 }, () => target) })).rejects.toThrow("REQUEST_INVALID");
+    const link = { reference_id: "ref_place", relation: "related_to", propagation: "none",
+      update_policy: "pinned", target: { temporaryId: "place" } };
+    const first = { temporaryId: "person", title: "항해사", body: "첫 초안", references: [link] };
+    const second = { temporaryId: "place", title: "항구", body: "둘째 초안" };
+    const request = { requestId: randomUUID(), expectedSnapshot: before.fingerprint, items: [first, second] };
+    const propose = (args: Record<string, unknown>) => tool("changes.proposeBatch", args);
+    await expect(propose({ ...request, items: [first, first] })).rejects.toThrow("DUPLICATE_CHANGE");
+    await expect(propose({ ...request, items: [first] })).rejects.toThrow("REVISION_NOT_FOUND");
+    await expect(propose({ ...request, items: [first, { ...second, kind: "narrative.character" }] }))
+      .rejects.toMatchObject({ diagnostics: [expect.objectContaining({ params: { itemIndex: 1 } })] });
+    expect((await f.tasks.project(f.run.runId)).fingerprint).toBe(before.fingerprint);
+    const result = await propose(request);
+    const saved = await f.tasks.project(f.run.runId);
+    expect(await propose(request)).toEqual(result);
+    await expect(propose({ ...request, items: [second] })).rejects.toThrow("REQUEST_ID_REUSED");
+    await expect(propose({ ...request, requestId: randomUUID() })).rejects.toThrow("BASE_CHANGED");
+    expect((await f.tasks.project(f.run.runId)).fingerprint).toBe(saved.fingerprint);
+    const drafts = [...saved.entities.values()].filter(entity => !before.entities.has(entity.value.id));
+    expect(drafts).toHaveLength(2);
+    const revisions = drafts.flatMap(entity => [...entity.revisions.values()].map(revision => revision.meta));
+    const place = revisions.find(meta => meta.title === second.title);
+    const person = revisions.find(meta => meta.title === first.title);
+    expect(person?.references[0]?.target).toEqual({ entity_id: place?.entity_id, revision_id: place?.revision_id });
+    expect(revisions.every(meta => meta.status === "draft" && meta.created_by.type === "agent")).toBe(true);
+    expect(saved.baselines.get("baseline_main")?.value).toEqual(before.baselines.get("baseline_main")?.value);
+    expect(saved.files.get(`tasks/${f.run.taskId}/working/ui-draft.md`)?.text).toBe(second.body);
+    expect([...saved.files.keys()].filter(path => path.startsWith(`tasks/${f.run.taskId}/proposals/`))).toHaveLength(2);
+    expect([...saved.files.keys()].filter(path => !before.files.has(path) && path.includes("/checkpoints/") && !path.endsWith("-inputs.yaml"))).toHaveLength(1);
+    await f.service.cancel(started.id);
+    await f.service.wait(started.id);
+    expect((await f.service.get(started.id)).state).toBe("cancelled");
+  }, 180000);
+
   it("streams a managed proposal once, preserves exact context receipts and leaves the target untouched", async () => {
     const f = await setup(),
       before = await repositoryGuard(f.root),
@@ -76,6 +155,13 @@ describe("bound agent execution and preservation", () => {
     expect(record.state, record.code).toBe("completed");
     expect(record.checkpointId).toBeTruthy();
     expect(record.message).toContain("Local fixture");
+    expect(record.metrics?.elapsedMs).toBeGreaterThan(0);
+    expect(record.metrics?.tools).toMatchObject([
+      { name: "context.build", calls: 1, failures: 0 },
+      { name: "changes.propose", calls: 1, failures: 0 },
+      { name: "project.validate", calls: 1, failures: 0 },
+    ]);
+    expect(record.metrics?.usage).toBeUndefined();
     const current = await f.tasks.project(f.run.runId);
     const inspection = await new ManualService(f.app).inspect(f.run.runId);
     expect(inspection.proposals).toHaveLength(1);

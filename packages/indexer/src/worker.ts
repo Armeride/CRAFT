@@ -18,7 +18,7 @@ import { perspectiveQuery, restrictedOperations } from './perspective.js';
 import { stateInputManifest } from '../../project-fs/src/state-input.js';
 import type { JsonValue } from '../../schema/src/generated.js';
 import { stateRecords } from '../../state-model/src/model.js';
-import { INDEX_FORMAT } from './types.js';
+import { INDEX_FORMAT, isRevisionPair } from './types.js';
 import { sourceFingerprint } from './fingerprint.js';
 import type { CapturedSource, IndexFailure, IndexManifest, WorkerReply, WorkerRequest } from './types.js';
 
@@ -176,6 +176,21 @@ function publish(payload: { token: string; failBeforeCommit?: boolean }) {
   return manifest;
 }
 
+function exactMany(snapshot: ProjectSnapshot, targets: unknown, item: (entity: string, revision: string) => unknown) {
+  if (!Array.isArray(targets) || targets.length < 1 || targets.length > 32 || !targets.every(isRevisionPair)) {
+    throw new Error('QUERY_ARGUMENT_INVALID');
+  }
+  let bytes = 0;
+  return targets.map(({ entityId, revisionId }) => {
+    if (!snapshot.entities.get(entityId)?.revisions.has(revisionId)) return { entityId, revisionId, code: 'REVISION_NOT_FOUND' };
+    const data = item(entityId, revisionId);
+    const size = Buffer.byteLength(JSON.stringify(data));
+    if (bytes + size > 2 * 1024 * 1024) return { entityId, revisionId, code: 'SOURCE_SIZE_LIMIT' };
+    bytes += size;
+    return { entityId, revisionId, data };
+  });
+}
+
 function query(payload: { operation: string; args: Record<string, unknown>; baselineId?: string; scope?: Parameters<typeof resolveScope>[2]; perspective?: unknown }): unknown {
   return connect().transaction(() => queryInsideTransaction(payload)).deferred();
 }
@@ -201,6 +216,7 @@ function queryInsideTransaction(payload: { operation: string; args: Record<strin
   switch (payload.operation) {
     case 'catalog': data = { project: snapshot.project, edges: graphEdges(snapshot), baselines: [...snapshot.baselines.values()].map(value => value.value), entities: [...snapshot.entities.values()].map(entity => ({ entityId: entity.value.id, kind: entity.value.kind, selectedRevision: baseline.value.selected[entity.value.id] ?? null, revisions: [...entity.revisions.values()].map(record => ({ revisionId: record.meta.revision_id, title: record.meta.title, status: record.meta.status, tags: record.meta.tags ?? [], scope: record.meta.scope, parents: record.meta.parents, references: record.references.length, createdAt: record.meta.created_at })) })) }; break;
     case 'exact': data = item(string('entityId'), string('revisionId')); break;
+    case 'exact-many': data = exactMany(snapshot, args['targets'], item); break;
     case 'selected': { const entity = string('entityId'), revision = baseline.value.selected[entity]; if (!revision) throw new Error('ENTITY_NOT_SELECTED'); const scope = resolveScope(snapshot, baselineId, payload.scope); const record = exactRevision(snapshot, entity, revision); if (!applies(record.meta.scope, scope)) throw new ValidationFailure([issue('SCOPE_MISMATCH', record.path)]); data = item(entity, revision); break; }
     case 'search': {
       const text = normalize(string('text')), mode = args['mode'] ?? 'auto', limit = args['limit'] ?? 50, scope = resolveScope(snapshot, baselineId, payload.scope);

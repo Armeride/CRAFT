@@ -23,6 +23,7 @@ const { values } = parseArgs({ options: {
   chapters: { type: 'string', default: '12' },
   progress: { type: 'string' },
   characters: { type: 'string', default: '6' },
+  batch: { type: 'boolean', default: false },
 } });
 const shape = { entities: Number(values.entities), revisions: Number(values.revisions) };
 const pngBytes = Number(values['png-bytes']), chapters = Number(values.chapters), characters = Number(values.characters);
@@ -59,26 +60,44 @@ async function step<T>(name: string, action: () => Promise<T>): Promise<T> {
 
 interface Built { workingFingerprint: string }
 interface Proposed { entityId: string; revisionId: string }
+function character(sourcePath: string, number: number, target?: object) {
+  return {
+    kind: 'narrative.character',
+    title: `인물 ${String(number + 1)}`, body: `# 인물 ${String(number + 1)}\n\n국경 마을 출신. 교역로를 지킨다.\n`,
+    extensions: { narrative: { profile: { role: number ? 'Supporting' : 'Protagonist' }, initial_state: { world_tick: 0, values: {} } } },
+    references: target ? [{ reference_id: 'ref_companion', relation: 'related_to', propagation: 'none', update_policy: 'pinned', target }] : [],
+    images: [{ sourcePath, alt: `인물 ${String(number + 1)} 초상` }],
+  };
+}
 function scripted(images: readonly string[]) {
   return {
     async execute(context: AdapterContext): Promise<void> {
       await context.session('sourcebook-' + randomUUID());
       const build = () => step('mcp.context.build', () => context.tool('context.build', {}) as Promise<Built>);
       const initial = await build();
-      await sequence([0, 1, 2], async sample => {
+      const targets = [0, 1, 2].map(sample => {
         const target = sample * 97 % shape.entities;
-        await step(`mcp.entity.get#${String(sample + 1)}`, () => context.tool('entity.get', { entityId: entityId(target), revisionId: revisionId(target, shape.revisions - 1), view: 'working' }));
+        return { entityId: entityId(target), revisionId: revisionId(target, shape.revisions - 1) };
+      });
+      if (values.batch) await step('mcp.entity.getMany', () => context.tool('entity.getMany', { targets }));
+      else await sequence(targets, async (target, sample) => {
+        await step(`mcp.entity.get#${String(sample + 1)}`, () => context.tool('entity.get', { ...target, view: 'working' }));
       });
       await step('mcp.knowledge.search', () => context.tool('knowledge.search', { text: '교역로' }));
-      await sequence<string, { built: Built; proposed?: Proposed }>(images, async (sourcePath, number, state) => {
+      if (values.batch) {
+        const items = images.map((path, index) => ({
+          temporaryId: `character_${String(index)}`,
+          ...character(path, index, index ? { temporaryId: `character_${String(index - 1)}` } : undefined),
+        }));
+        await step('mcp.changes.proposeBatch', () => context.tool('changes.proposeBatch', {
+          requestId: randomUUID(), expectedSnapshot: initial.workingFingerprint, items,
+        }));
+        await build();
+      } else await sequence<string, { built: Built; proposed?: Proposed }>(images, async (sourcePath, number, state) => {
         const previous = state?.proposed, fingerprint = (state?.built ?? initial).workingFingerprint;
-        const references = previous ? [{ reference_id: 'ref_companion', relation: 'related_to', propagation: 'none', update_policy: 'pinned',
-          target: { entity_id: previous.entityId, revision_id: previous.revisionId } }] : [];
         const proposed = await step(`mcp.changes.propose#${String(number + 1)}`, () => context.tool('changes.propose', {
-          requestId: randomUUID(), expectedSnapshot: fingerprint, kind: 'narrative.character',
-          title: `인물 ${String(number + 1)}`, body: `# 인물 ${String(number + 1)}\n\n국경 마을 출신. 교역로를 지킨다.\n`,
-          extensions: { narrative: { profile: { role: number ? 'Supporting' : 'Protagonist' }, initial_state: { world_tick: 0, values: {} } } },
-          references, images: [{ sourcePath, alt: `인물 ${String(number + 1)} 초상` }],
+          requestId: randomUUID(), expectedSnapshot: fingerprint,
+          ...character(sourcePath, number, previous ? { entity_id: previous.entityId, revision_id: previous.revisionId } : undefined),
         }) as Promise<Proposed>);
         return { built: await build(), proposed };
       });
@@ -127,6 +146,7 @@ try {
     const agentMs = Math.round(performance.now() - agentStarted);
     if (execution.state !== 'completed') throw new Error(`Agent run ${execution.state}: ${execution.code ?? ''}`);
     const manual = await step('review.open', () => call<{ proposals: { id: string }[] }>('GET', `/api/runs/${run.runId}/manual`));
+    if (manual.proposals.length !== characters) throw new Error('Incorrect draft count');
     const prepared = await step('integration.prepare', () => call<{ id: string; token: string; diff: string }>('POST', `/api/runs/${run.runId}/integrations`, { requestId: randomUUID(), proposalIds: manual.proposals.map(value => value.id) }));
     const diffFiles = prepared.diff.split(/^diff --git /m).slice(1).map(part => ({ path: part.slice(0, part.indexOf('\n')), bytes: Buffer.byteLength(part) })).sort((a, b) => b.bytes - a.bytes);
     await step('integration.apply', () => call('POST', `/api/integrations/${prepared.id}/apply`, { token: prepared.token }));
@@ -137,7 +157,7 @@ try {
     if (createHash('sha256').update(Buffer.from(image.base64, 'base64')).digest('hex') !== first) throw new Error('Image digest mismatch');
     await step('image.repeat', () => call('GET', `/api/projects/${project}/images/${second}`));
     console.log(JSON.stringify({ platform: process.platform, node: process.version, shape, chapters, characters, pngBytes,
-      proposals: manual.proposals.length, diffBytes: Buffer.byteLength(prepared.diff), diffFiles: diffFiles.slice(0, 15), agentWallMs: agentMs,
+      batch: values.batch, proposals: manual.proposals.length, diffBytes: Buffer.byteLength(prepared.diff), diffFiles: diffFiles.slice(0, 15), agentWallMs: agentMs,
       maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024), steps }, null, 2));
   } finally { await app.close(); }
 } finally { await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }

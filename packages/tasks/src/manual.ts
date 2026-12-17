@@ -9,6 +9,8 @@ import { appendImageReference } from '../../project-fs/src/images.js';
 import { getRegistration } from './projects.js';
 import { loadCommittedProject } from '../../project-fs/src/git-baseline.js';
 import { TaskService } from './service.js';
+import { planBatch } from './agent-batch.js';
+import type { BatchBinding, BatchRequest, BatchResult } from './agent-batch.js';
 
 import type { ManualCommand, ManualResult, ManualInspection } from './manual-contracts.js';
 export type { ManualCommand, ManualResult, ManualRevision, ManualInspection } from './manual-contracts.js';
@@ -19,10 +21,10 @@ function proposalFile(snapshot: ProjectSnapshot, task: Task, changes: Proposal['
 }
 interface AgentImage { source: SourceFile; alt: string }
 
-function commandFiles(snapshot: ProjectSnapshot, task: Task, command: ManualCommand, agentId?: string, images: readonly AgentImage[] = []): { files: SourceFile[]; result: ManualResult } {
+function commandFiles(snapshot: ProjectSnapshot, task: Task, command: ManualCommand, agentId?: string, images: readonly AgentImage[] = [], allocated?: { entity_id: string; revision_id: string }): { files: SourceFile[]; result: ManualResult } {
   const files: SourceFile[] = [];
   if (command.type === 'revision') {
-    const input = command.value, entityId = input.entityId ?? newId('ent'), revisionId = newId('rev'), entity = snapshot.entities.get(entityId), parent = input.parentRevision ? entity?.revisions.get(input.parentRevision) : undefined;
+    const input = command.value, entityId = input.entityId ?? allocated?.entity_id ?? newId('ent'), revisionId = allocated?.revision_id ?? newId('rev'), entity = snapshot.entities.get(entityId), parent = input.parentRevision ? entity?.revisions.get(input.parentRevision) : undefined;
     if (input.entityId && (!entity || !parent?.writable)) throw fileFailure('REVISION_NOT_FOUND', 'Editable source revision is required', 'project.yaml');
     if (!snapshot.baselines.has(input.baselineId)) throw fileFailure('BASELINE_NOT_FOUND', 'Baseline is required', 'project.yaml');
     const meta: Revision = { ...(parent?.meta ?? {}), entity_id: entityId, revision_id: revisionId, parents: input.parentRevision ? [input.parentRevision] : [], title: input.title, status: input.status, scope: input.scope, references: input.references, extensions: input.extensions, tags: input.tags, body_path: 'content.md', created_at: new Date().toISOString(), created_by: { type: agentId ? 'agent' : 'user', id: agentId ?? 'local-user', task_id: task.id } };
@@ -76,6 +78,27 @@ export class ManualService {
     const { run } = await this.tasks.run(runId), snapshot = await this.tasks.project(runId), task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`), baseline = baselineId ?? task.base.baseline_id;
     const editor = snapshot.files.get(`tasks/${run.taskId}/working/ui-editor.json`);
     return { integrated: await this.integrated(run.registrationId, run.taskId, snapshot), editor: { text: editor?.text ?? '', digest: editor?.digest ?? null }, run, snapshot: snapshot.fingerprint, task, baselines: [...snapshot.baselines.values()].map(value => value.value), proposals: [...snapshot.documents].filter(([path]) => path.startsWith(`tasks/${task.id}/proposals/`)).map(([, value]) => value as Proposal), reviews: [...snapshot.documents].filter(([path]) => path.startsWith('reviews/')).map(([, value]) => value as Review), analysis: analysisOf(snapshot, baseline) };
+  }
+  async executeAgentBatch(runId: string, request: BatchRequest, binding: BatchBinding, agentId: NonNullable<Checkpoint['provider_hint']>['type'], images: AgentImage[][]): Promise<BatchResult> {
+    const { requestId, expectedSnapshot, items } = request;
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(requestId) || !items.length || items.length > 32) {
+      throw fileFailure('REQUEST_INVALID', 'Expected a UUID and 1–32 drafts', 'project.yaml');
+    }
+    const digest = hash(canonicalJson({ agentId, binding, items, images: images.map(group => group.map(image => image.source.digest)) }));
+    return this.tasks.edit<BatchResult>(runId, expectedSnapshot, async (snapshot, run) => {
+      const path = `tasks/${run.taskId}/working/ui-operation-${requestId}.json`;
+      if (snapshot.files.has(path)) {
+        const saved = rawObject<{ version: number; digest: string; result: BatchResult }>(snapshot.files, path);
+        if (saved.version !== 1 || saved.digest !== digest) throw fileFailure('REQUEST_ID_REUSED', 'Batch request changed', path);
+        return { files: [], result: saved.result };
+      }
+      if (snapshot.fingerprint !== expectedSnapshot) throw fileFailure('BASE_CHANGED', 'Stale batch snapshot', 'project.yaml');
+      if (await this.integrated(run.registrationId, run.taskId, snapshot)) throw fileFailure('TASK_ALREADY_INTEGRATED', 'Task was integrated', 'project.yaml');
+      const task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`);
+      const batch = planBatch(snapshot, binding, items, images, (value, attachments, ids) =>
+        commandFiles(snapshot, task, { type: 'revision', value }, agentId, attachments, ids));
+      return { files: [...batch.files, objectFile(path, { version: 1, digest, result: batch.result })], result: batch.result };
+    }, agentId);
   }
   async executeAgent(runId: string, expectedSnapshot: string, requestId: string, command: ManualCommand, agentId: NonNullable<Checkpoint['provider_hint']>['type'], images: readonly AgentImage[] = []): Promise<ManualResult> {
     if (command.type !== 'revision' || command.value.status !== 'draft' || command.value.select) throw fileFailure('AGENT_WRITE_FORBIDDEN', 'Agent changes must be unselected draft revisions', 'project.yaml');

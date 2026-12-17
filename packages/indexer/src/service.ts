@@ -8,6 +8,7 @@ import { readPerspective } from '../../domain/src/story.js';
 import type { Diagnostic } from '../../domain/src/model.js';
 import { captureFiles, fingerprint, hash, newId } from '../../project-fs/src/files.js';
 import { readCommittedFiles } from '../../project-fs/src/git-baseline.js';
+import { parseProject } from '../../project-fs/src/project.js';
 import { assertNoPending, assertSavedRecords } from '../../project-fs/src/writer.js';
 import { assertOwnedPath, checkedManagedRoot } from '../../git-workspace/src/worktree.js';
 import { gitText, runGit } from '../../git-workspace/src/git.js';
@@ -35,6 +36,7 @@ export class ProjectIndex {
   private closed = false;
   private stopping = false;
   private rebuilding = false;
+  private pinned?: CapturedSource;
   private constructor(readonly appData: string, readonly scope: Readonly<ScopeIdentity>) {
     this.scope = Object.freeze({ ...scope });
     this.scopeKey = hash(canonicalJson({ ...scope, indexFormat: INDEX_FORMAT }));
@@ -80,9 +82,21 @@ export class ProjectIndex {
   private async captureUnlocked(includeImmutable: boolean): Promise<CapturedSource> {
     const binding = await this.binding();
     if (this.scope.view === 'basis') {
-      const files = await readCommittedFiles(this.scope.root, this.scope.basisCommit!);
-      const source = { fileFingerprint: fingerprint(files), headCommit: this.scope.basisCommit!, reference: 'basis', epoch: null };
-      return { files: [...files.values()], immutableFiles: [], source, sourceFingerprint: sourceFingerprint(this.scopeKey, source) };
+      const commit = this.scope.basisCommit;
+      if (!commit || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit)) throw new IndexError('GIT_INVALID_COMMIT');
+      // An object ID is immutable unless Git replacement refs redirect it or its children.
+      // Recheck availability and repository identity even when the bytes are already pinned.
+      const [common, resolved, replacement] = (await gitText(this.scope.root, [
+        'rev-parse', '--path-format=absolute', '--git-common-dir', `${commit}^{commit}`, '--glob=refs/replace/*',
+      ])).split(/\r?\n/);
+      if (!common || await realpath(common) !== this.scope.commonDir || resolved !== commit) throw new IndexError('CONTEXT_FORBIDDEN');
+      if (replacement) delete this.pinned;
+      if (this.pinned) return this.pinned;
+      const files = await readCommittedFiles(this.scope.root, commit);
+      const source = { fileFingerprint: fingerprint(files), headCommit: commit, reference: 'basis', epoch: null };
+      const captured = { files: [...files.values()], immutableFiles: [], source, sourceFingerprint: sourceFingerprint(this.scopeKey, source) };
+      if (!replacement) this.pinned = captured;
+      return captured;
     }
     const metadata = (await runGit(this.scope.root, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--absolute-git-dir', '--git-common-dir', 'HEAD'])).stdout.toString('utf8').trim().split(/\r?\n/);
     if (metadata.length !== 4 || await realpath(metadata[0]!) !== this.scope.root || await realpath(metadata[1]!) !== this.scope.gitDir || await realpath(metadata[2]!) !== this.scope.commonDir) throw new IndexError('CONTEXT_FORBIDDEN');
@@ -127,14 +141,17 @@ export class ProjectIndex {
     }
   }
   async status(scopeToken: string): Promise<IndexStatus> {
+    return (await this.inspect(scopeToken)).state;
+  }
+  private async inspect(scopeToken: string): Promise<{ state: IndexStatus; captured?: CapturedSource }> {
     this.authorize(scopeToken);
     const state = await this.rpc<{ manifest: IndexManifest | null; failure: IndexFailure | null }>('manifest');
     try {
       const source = await this.capture();
-      return { ...state, currentSourceFingerprint: source.sourceFingerprint, freshness: this.rebuilding ? 'rebuilding' : state.manifest?.sourceFingerprint === source.sourceFingerprint ? 'fresh' : state.failure?.sourceFingerprint === source.sourceFingerprint && state.failure.code === 'SOURCE_INVALID' ? 'invalid_source' : 'stale' };
+      return { captured: source, state: { ...state, currentSourceFingerprint: source.sourceFingerprint, freshness: this.rebuilding ? 'rebuilding' : state.manifest?.sourceFingerprint === source.sourceFingerprint ? 'fresh' : state.failure?.sourceFingerprint === source.sourceFingerprint && state.failure.code === 'SOURCE_INVALID' ? 'invalid_source' : 'stale' } };
     } catch (error) {
       if (error instanceof IndexError && error.code === 'CONTEXT_FORBIDDEN' || error instanceof ValidationFailure && error.diagnostics.some(d => ['RECOVERY_REQUIRED', 'RUN_SCOPE_MISMATCH', 'RUN_SCOPE_CHANGED', 'WORKTREE_MISSING'].includes(d.code))) throw error;
-      return { ...state, currentSourceFingerprint: null, freshness: this.rebuilding || error instanceof ValidationFailure && error.diagnostics.some(d => d.code === 'WORKTREE_BUSY') ? 'rebuilding' : 'invalid_source', failure: { sourceFingerprint: null, code: error instanceof IndexError ? error.code : 'SOURCE_INVALID', diagnostics: error instanceof ValidationFailure ? error.diagnostics : [] } };
+      return { state: { ...state, currentSourceFingerprint: null, freshness: this.rebuilding || error instanceof ValidationFailure && error.diagnostics.some(d => d.code === 'WORKTREE_BUSY') ? 'rebuilding' : 'invalid_source', failure: { sourceFingerprint: null, code: error instanceof IndexError ? error.code : 'SOURCE_INVALID', diagnostics: error instanceof ValidationFailure ? error.diagnostics : [] } } };
     }
   }
   /** The published manifest only. Unlike status(), this does not capture the current source. */
@@ -169,6 +186,18 @@ export class ProjectIndex {
     } finally { this.rebuilding = false; }
   }
   async query<T = unknown>(operation: import('./types.js').QueryOperation, args: Record<string, unknown>, options: QueryOptions): Promise<QueryEnvelope<T>> {
+    return (await this.read<T>(operation, args, options)).envelope;
+  }
+  /** Internal receipt evidence. Never attach the unprojected snapshot to a query envelope. */
+  async queryForReceipt(operation: import('./types.js').QueryOperation, args: Record<string, unknown>, options: QueryOptions) {
+    if (!this.scope.runId || options.allowStale) throw new IndexError('CONTEXT_FORBIDDEN');
+    const { envelope, captured } = await this.read<unknown>(operation, args, options);
+    if (!captured || captured.sourceFingerprint !== envelope.sourceFingerprint) throw new IndexError('SOURCE_CHANGED');
+    const snapshot = parseProject(new Map(captured.files.map(file => [file.path, file])));
+    if (snapshot.fingerprint !== captured.source.fileFingerprint) throw new IndexError('SOURCE_CHANGED');
+    return { envelope, snapshot, headCommit: captured.source.headCommit };
+  }
+  private async read<T>(operation: import('./types.js').QueryOperation, args: Record<string, unknown>, options: QueryOptions) {
     this.authorize(options.scopeToken);
     let perspective: ReturnType<typeof readPerspective>;
     try { perspective = readPerspective(options.perspective); }
@@ -190,9 +219,10 @@ export class ProjectIndex {
     const snapshotToken = hash(canonicalJson({ scopeKey: this.scopeKey, generationId: result.manifest.generationId, sourceFingerprint: result.manifest.sourceFingerprint, baselineId: result.baselineId, baselineFingerprint: result.baselineFingerprint, ...(perspective ? { perspective } : {}), ...(options.scope ? { queryScope: options.scope } : {}) }));
     if (options.expectedSnapshot && options.expectedSnapshot !== snapshotToken) throw new IndexError('BASE_CHANGED');
     await options.onPhase?.('queried');
-    const final = await this.status(options.scopeToken);
+    const { state: final, captured } = await this.inspect(options.scopeToken);
     if (final.currentSourceFingerprint !== result.manifest.sourceFingerprint && !options.allowStale) throw new IndexError('SOURCE_CHANGED');
-    return { data: result.data, scope: this.scope, snapshotToken, sourceFingerprint: result.manifest.sourceFingerprint, currentSourceFingerprint: final.currentSourceFingerprint, baselineFingerprint: result.baselineFingerprint, generationId: result.manifest.generationId, freshness: final.currentSourceFingerprint === result.manifest.sourceFingerprint ? 'fresh' : final.freshness === 'invalid_source' ? 'invalid_source' : 'stale' };
+    const envelope: QueryEnvelope<T> = { data: result.data, scope: this.scope, snapshotToken, sourceFingerprint: result.manifest.sourceFingerprint, currentSourceFingerprint: final.currentSourceFingerprint, baselineFingerprint: result.baselineFingerprint, generationId: result.manifest.generationId, freshness: final.currentSourceFingerprint === result.manifest.sourceFingerprint ? 'fresh' : final.freshness === 'invalid_source' ? 'invalid_source' : 'stale' };
+    return { envelope, captured };
   }
-  async close(): Promise<void> { if (this.closed) return; this.closed = true; await this.stopWorker(); }
+  async close(): Promise<void> { if (this.closed) return; this.closed = true; delete this.pinned; await this.stopWorker(); }
 }

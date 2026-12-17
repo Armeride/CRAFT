@@ -7,6 +7,7 @@ import { crc32 } from "node:zlib";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createWebApp } from "./app.js";
+import { metricsSnapshot, resetMetrics } from "../../packages/domain/src/instrumentation.js";
 import {
   indexFixture,
   commitFixture,
@@ -157,8 +158,10 @@ describe("internal MCP and browser agent boundary", () => {
         (await client.listTools()).tools.map((tool) => tool.name).sort(),
       ).toEqual([
         "changes.propose",
+        "changes.proposeBatch",
         "context.build",
         "entity.get",
+        "entity.getMany",
         "game.context",
         "knowledge.search",
         "narrative.context",
@@ -215,10 +218,14 @@ describe("internal MCP and browser agent boundary", () => {
         },
       });
       expect(malformed.json().result.isError).toBe(true);
+      resetMetrics();
       const built = await client.callTool({
         name: "context.build",
         arguments: {},
       });
+      expect(metricsSnapshot()["fs.captureFiles.canonical"]?.calls).toBe(2);
+      expect(metricsSnapshot()["fs.captureFiles.all"]?.calls).toBe(1);
+      expect(JSON.stringify(built.content)).not.toContain("contentBase64");
       const activity = (await app.inject({ url: `/api/agent-executions/${record.id}`, headers })).json<AgentExecution>().events;
       const builds = activity.filter(event => event.tool === "context.build");
       expect(builds.filter(event => event.type === "tool.started")).toHaveLength(4);
@@ -228,6 +235,16 @@ describe("internal MCP and browser agent boundary", () => {
       const read = JSON.parse(
         (built.content as { text: string }[])[0]!.text,
       ) as { workingFingerprint: string };
+      const invalidBatch = await client.callTool({
+        name: "changes.proposeBatch",
+        arguments: {
+          requestId: randomUUID(), expectedSnapshot: read.workingFingerprint,
+          items: [{ temporaryId: "valid", title: "Draft", body: "text" },
+            { temporaryId: "invalid", title: "No approval", body: "text", select: true }],
+        },
+      });
+      expect(invalidBatch.isError).toBe(true);
+      expect(JSON.stringify(invalidBatch.content)).toContain("itemIndex");
       const args = {
         requestId: randomUUID(),
         expectedSnapshot: read.workingFingerprint,

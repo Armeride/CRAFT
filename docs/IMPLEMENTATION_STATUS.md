@@ -1,5 +1,35 @@
 # 구현 상태
 
+## 2026-12-17 · GreatVoyage 전환 로드맵 확정
+
+- GreatVoyage `28f4d3a`의 GitHub 트리와 Markdown 68개를 읽기 전용으로 대조했다. CRAFT는 원격 main `3c50b16`과 로컬 `codex/agent-metrics`의 012~014를 구별했다. [전환 로드맵](GREATVOYAGE_ROADMAP.md)에 단계별 통과 기준과 대표 사례 3건을 기록했다.
+- 다음 작업은 [015A 첫 응답 축약과 전송량 계측](tasks/015a-brief-context.md)이다. 이번 작업은 문서에 한정했다. 구현, 실제 모델 비교, 원문 이관과 정본 변경은 진행하지 않았다.
+- Windows 로컬 CRAFT에서 `npm run check`(31개 파일 241건), `npm run check:security`, `git diff --check` 통과. 문서의 로컬 경로와 GreatVoyage 고정 커밋 인용 위치를 확인했다. GreatVoyage 검사 코드는 실행하지 않고 규칙을 대조해 독립 집계했다.
+
+## 2026-12-14 · 작업 014 MCP 일괄 조회·초안 제안
+
+- 원격 main `3c50b16` 기준 로컬 `codex/agent-metrics` 브랜치에서 013에 이어 작업했다. Windows Node 24.21.0, npm 11.19.0. [도구 계약·예제·성능 비교](tasks/014-agent-batches.md).
+- 작가 모드에서 `entity.getMany`와 `changes.proposeBatch`를 제공한다. 한 스냅샷의 순서 있는 조회, 임시 키로 연결된 초안, 요청 단위 검증·저장, 항목 오류 위치와 재시도를 지원한다. 원본 연결 시 같은 부모의 대안만 만들며 기존 검토·통합 절차를 유지한다.
+- `npm run check:fast`, `npm run check`(31파일 241건), `npm run check:security` 통과. `npm run lint:prune`으로 apps/server/agents.ts의 미사용 예외 1건을 줄였다. 모델 없는 설정집 실험은 개별·일괄 모두 통합까지 통과했다. 6건에서 에이전트 시간은 60.619초에서 24.862초로 줄고 최대 상주 메모리는 801MiB에서 1,355MiB로 늘었다.
+- 실모델과 Chrome E2E, 원격 CI는 014에서 실행하지 않았다. 변경은 로컬 작업 트리에 보존했다. 다음 단계는 015 목적별 컨텍스트 구성이다.
+
+## 2026-12-14 · 작업 013 조회 스냅샷 재사용
+
+- `codex/agent-metrics`에서 012에 이어 작업했다. 원격 main은 `3c50b16`이다. Windows Node 24.21.0, npm 11.19.0에서 [013 구현·측정 기록](tasks/013-agent-snapshot-reuse.md)의 비교를 진행했다.
+- 고정 커밋 파일 재사용과 조회 근거·초안의 중복 캡처 제거를 적용했다. 100요소 모의 작업에서 p95는 working 문맥 815ms, working 단건 820ms, basis 단건 351ms였다. 1천 요소 일반 색인의 exact 200ms와 증분 점검 1초 목표는 미달했다.
+- `npm run check:fast`, `npm run check`(31파일 239건), `npm run check:security`, `node dist/tools/agent-read-scale.js`, `npm run bench:index` 통과. 기존 단언·조건 제거에 따라 `npm run lint:prune`으로 미사용 억제 4건만 줄였다. 실제 공급자, UI E2E와 원격 CI는 013에서 실행하지 않았다.
+- 변경은 로컬 작업 트리에 보존했다. 다음 단계는 014 일괄 조회·제안이며, 일반 색인의 외부 편집 감지 비용은 별도 후속 과제다.
+
+## 2026-12-14 · 작업 012 AI 실행 계측
+
+- GitHub main `3c50b16`에서 만든 로컬 `codex/agent-metrics` 브랜치. Windows, Node 24.21.0, npm 11.19.0. 사용자 요청으로 WSL을 사용하지 않았다. 아래 2026-11-24 기록은 이전 단계의 인수 내역이다.
+- [로드맵과 측정 기준](tasks/012-agent-metrics.md) 중 012만 구현했다. `packages/agent-core/src/service.ts`와 `metrics.ts`에서 실행별 누계와 호출별 시간을 기록하고 `apps/web/src/AgentPanel.tsx`에서 종료 상태와 함께 ko/en으로 표시한다. 프로젝트 스키마 변경은 없다.
+- `npm ci`로 누락된 앱 의존성을 복원했다. 기존 OSV 경고 때문에 앱 전이 의존성을 갱신하고 사용자 승인 범위에서 `tools/quality/package.json`과 잠금 파일만 변경했다. 도구의 cross-spawn은 7.1.2이며 10.x에 수정판이 없는 minimatch는 11.0.10으로 고정했다. 상위 패키지가 수정판을 지원하면 override를 재검토한다. 보안 규칙과 기존 예외는 변경하지 않았다. OSV가 기존 GHSA-g3hv-75wg-m249 예외를 미사용으로 보고한다.
+- `npm run check:fast`, `npm run check`(Vitest 31파일 239개), `npm run check:security`, `npm run test:ui -- tests/ui/agents.spec.ts`(Chrome 2개) 통과. 도구 갱신 후 `node tools/quality/run.mjs check`도 다시 통과했다. 실제 공급자, 전체 UI 모음, 대규모 벤치마크와 원격 CI는 이번 검증에서 제외했다.
+- 변경은 로컬 작업 트리에 보존했다. 다음 작업은 013을 시작할 때 같은 환경에서 반복 조회 기준을 먼저 측정하는 것이다.
+
+## 2026-11-24 · 단계 9 인수 기록
+
 갱신: 2026-11-24, Asia/Seoul. **단계 0~8 완료. 단계 9의 WSL2·Windows 로컬 인수 통과, Windows CI 미확인.** 최신 인수 근거와 남은 확인 항목은 [작업 009](tasks/009-release-acceptance.md)를 따른다. 새 UI 요구는 [별도 작업](tasks/README.md)으로 관리한다.
 
 ## 단계 9 — 통합·장애·성능·로컬 배포

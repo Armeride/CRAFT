@@ -32,6 +32,8 @@ export const agentKo = {
   "agent.response": "실행기 응답",
   "agent.preserved": "결과와 조회 근거를 체크포인트에 보존했습니다.",
   "agent.usage": "입력 {{input}} · 출력 {{output}} 토큰",
+  "agent.elapsed": "실행 시간 {{ms}}ms (입력 대기 포함)",
+  "agent.toolMetrics": "{{calls}}회 · 실패 {{failed}}회 · 합계 {{total}}ms · 최대 {{max}}ms",
   "agent.events": "도구 실행 내역",
   "agent.event.tool.started": "진행",
   "agent.event.tool.completed": "완료",
@@ -127,6 +129,8 @@ export const agentEn: Record<keyof typeof agentKo, string> = {
   "agent.preserved":
     "Results and context receipts were preserved in a checkpoint.",
   "agent.usage": "{{input}} input · {{output}} output tokens",
+  "agent.elapsed": "Elapsed {{ms}} ms (includes input waits)",
+  "agent.toolMetrics": "Calls {{calls}} · Failed {{failed}} · {{total}} ms total · {{max}} ms max",
   "agent.events": "Tool activity",
   "agent.event.tool.started": "In progress",
   "agent.event.tool.completed": "Completed",

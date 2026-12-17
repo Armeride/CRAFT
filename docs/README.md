@@ -11,6 +11,7 @@
 
 ## 개발과 인계
 
+- [GreatVoyage 전환 로드맵과 실증 기준](GREATVOYAGE_ROADMAP.md), [다음 작업 015A](tasks/015a-brief-context.md)
 - [프로젝트 명세](PROJECT_SPEC.md), [설계 검토 기록](REVIEW_NOTES.md), [요구사항 분류와 불변 조건](REQUIREMENTS.md)
 - [개발 환경과 검증 명령](DEVELOPMENT.md), [새 세션 시작 안내](START_HERE.md)
 - [구현 계획과 인수 기준](IMPLEMENTATION_PLAN.md), [현재 구현 및 검증 상태](IMPLEMENTATION_STATUS.md), [개발 작업 기록](tasks/README.md)

@@ -52,19 +52,30 @@ export class TaskService {
     }
     return { run, registration };
   }
-  async project(runId: string): Promise<ProjectSnapshot> {
-    const { run } = await this.run(runId);
+  private async assertReadable(run: Run): Promise<void> {
     const agentBlock = run.validation?.codes.find(code => ['AGENT_RESULT_INVALID', 'AGENT_TERMINATION_UNCONFIRMED'].includes(code));
     if (agentBlock) throw fileFailure(agentBlock, 'Resume a preserved checkpoint to inspect a quarantined agent result', 'project.yaml');
-    await assertNoPending(this.directory(runId));
+    await assertNoPending(this.directory(run.runId));
+  }
+  async project(runId: string): Promise<ProjectSnapshot> {
+    const { run } = await this.run(runId);
+    await this.assertReadable(run);
     const snapshot = await loadProject(run.path);
+    await this.validateSnapshot(run, snapshot);
+    return snapshot;
+  }
+  /** Reuse the index's bracketed read for evidence only. Writes still capture their own inputs. */
+  async validateRead(run: Run, snapshot: ProjectSnapshot): Promise<void> {
+    await this.assertReadable(run);
+    await this.validateSnapshot(run, snapshot);
+  }
+  private async validateSnapshot(run: Run, snapshot: ProjectSnapshot): Promise<void> {
     if (snapshot.project.project_id !== run.projectId) throw new Error('RUN_PROJECT_CHANGED');
     if (run.headCommit) {
       const invalid = checkImmutability(await loadCommittedProject(run.path, run.headCommit), snapshot);
       if (invalid.length) throw new ValidationFailure(invalid);
     }
-    await assertSavedRecords(this.directory(runId), snapshot.files);
-    return snapshot;
+    await assertSavedRecords(this.directory(run.runId), snapshot.files);
   }
 
   async start(registrationId: string, options: StartTaskOptions): Promise<Run> {

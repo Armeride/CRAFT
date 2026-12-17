@@ -68,9 +68,13 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
           expect(await context.tool("context.build", {})).toMatchObject({
             context: { perspective: "reader" },
           });
-          expect(
-            await context.tool("knowledge.search", { text: secret }),
-          ).toMatchObject({ data: { hits: [] } });
+          const search = await context.tool("knowledge.search", { text: secret });
+          expect(search).toMatchObject({ data: { hits: [] } });
+          expect(search).not.toHaveProperty("snapshot");
+          expect(search).not.toHaveProperty("files");
+          expect(JSON.stringify(search)).not.toContain(secret);
+          await expect(context.tool("entity.getMany", { targets: [] })).rejects.toThrow("REQUEST_INVALID");
+          await expect(context.tool("changes.proposeBatch", {})).rejects.toThrow("REQUEST_INVALID");
           await expect(
             context.tool("context.build", { view: "working" }),
           ).rejects.toThrow("CONTEXT_FORBIDDEN");

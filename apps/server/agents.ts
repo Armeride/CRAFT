@@ -16,6 +16,13 @@ import { TaskService } from "../../packages/tasks/src/service.js";
 import { ValidationFailure } from "../../packages/domain/src/model.js";
 import { HttpCommands } from "./commands.js";
 
+function toolFailure(error: unknown) {
+  const diagnostic = error instanceof ValidationFailure ? error.diagnostics[0] : undefined;
+  const code = diagnostic?.code ?? (error instanceof AgentError ? error.code : "REQUEST_FAILED");
+  const itemIndex = diagnostic?.params?.["itemIndex"];
+  return JSON.stringify({ code, ...(typeof itemIndex === "number" ? { itemIndex } : {}) });
+}
+
 interface Options extends AgentServiceOptions {
   appData: string;
   port: number;
@@ -275,18 +282,12 @@ export async function registerAgentRoutes(
           result: { content: [{ type: "text", text: JSON.stringify(result) }] },
         };
       } catch (error) {
-        const code =
-          error instanceof ValidationFailure
-            ? error.diagnostics[0]?.code
-            : error instanceof AgentError
-              ? error.code
-              : "REQUEST_FAILED";
         return {
           jsonrpc: "2.0",
           id,
           result: {
             isError: true,
-            content: [{ type: "text", text: JSON.stringify({ code }) }],
+            content: [{ type: "text", text: toolFailure(error) }],
           },
         };
       }
