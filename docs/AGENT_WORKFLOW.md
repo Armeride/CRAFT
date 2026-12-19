@@ -22,6 +22,21 @@
 
 [응답 예산과 전송량 측정](tasks/015a-brief-context.md)을 참고한다.
 
+## 필요한 구간만 읽기
+
+작가 모드의 내부 MCP 도구 `context.read`로 원문·초안의 일부를 읽는다. `context.build`에서 받은 `workingFingerprint`를 `expectedSnapshot`으로 보내면 같은 작업 상태인지 확인할 수 있다.
+
+| 원하는 내용 | `context.read` 인수 예시 |
+|---|---|
+| 연결한 원문에서 특정 앵커 아래의 두 글자 이름 | `{"target":"source","anchor":"passage_intro","terms":["민서"]}` |
+| 현재 초안의 첫 20자 | `{"target":"draft","range":{"start":0,"end":20}}` |
+| 작업 시작 시점의 특정 리비전 | `{"view":"basis","target":{"entityId":"ent_overview","revisionId":"rev_overview_a"}}` |
+| 선택한 baseline에서 둘 중 한 단어가 나오는 위치 | `{"target":"baseline","terms":["부산","항구"]}` |
+
+결과의 `sections`에는 실제 원문과 위치, 본문·구간 지문이 있다. `line`은 1부터, `start`와 검색어 위치는 문서 처음부터 0으로 센다. `end`는 포함하지 않는다. 위치 단위는 유니코드 코드 포인트다. 줄바꿈도 원문 그대로 센다. 범위가 문서 길이를 넘으면 거부하므로 길이를 모를 때는 범위를 생략하고 시작한다.
+
+결과는 최대 12구간, 32 KiB다. `omitted`가 있으면 해당 페이지의 `omitted.next.arguments`를 그대로 사용한다. 검색어와 범위를 바꾸려면 커서를 빼고 새로 조회한다. `BASE_CHANGED`가 발생하면 첫 요약부터 다시 확인한다. [구간 조회 기록과 한계](tasks/015b-section-reads.md)를 참고한다.
+
 ## 인물 초안 만들기
 
 설정집을 가져올 때 **소설 인물과 장면 타입 사용**을 선택하면 가져온 프로젝트에 소설 확장 v1이 등록된다. **작업 초안**에서 새 작업을 만들고 인물 초안 생성을 요청할 수 있다.

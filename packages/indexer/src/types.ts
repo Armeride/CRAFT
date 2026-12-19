@@ -10,7 +10,7 @@ export interface IndexManifest { format: 1; scopeKey: string; generationId: stri
 export interface IndexFailure { sourceFingerprint: string | null; code: string; diagnostics: readonly Diagnostic[] }
 export interface IndexStatus { freshness: 'fresh' | 'rebuilding' | 'stale' | 'invalid_source'; manifest: IndexManifest | null; failure: IndexFailure | null; currentSourceFingerprint: string | null }
 export const queryOperations = ['catalog', 'exact', 'selected', 'search', 'analyze', 'reverse', 'diff', 'tasks', 'state', 'state-input', 'state-options', 'state-evaluate', 'state-compare', 'story-options', 'story', 'game'] as const;
-export type QueryOperation = typeof queryOperations[number] | 'exact-many' | 'context-brief';
+export type QueryOperation = typeof queryOperations[number] | 'exact-many' | 'context-brief' | 'context-read';
 
 export function isRevisionPair(value: unknown): value is { entityId: string; revisionId: string } {
   return typeof value === 'object' && value !== null &&

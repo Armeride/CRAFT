@@ -160,6 +160,7 @@ describe("internal MCP and browser agent boundary", () => {
         "changes.propose",
         "changes.proposeBatch",
         "context.build",
+        "context.read",
         "entity.get",
         "entity.getMany",
         "game.context",
@@ -273,6 +274,18 @@ describe("internal MCP and browser agent boundary", () => {
       const read = JSON.parse(
         (built.content as { text: string }[])[0]!.text,
       ) as { workingFingerprint: string };
+      const partial = await client.callTool({
+        name: "context.read",
+        arguments: { target: "baseline", terms: ["소설", "게임"], expectedSnapshot: read.workingFingerprint },
+      });
+      expect(partial.isError).not.toBe(true);
+      expect(JSON.stringify(partial.content)).toContain("passage_intro");
+      expect(JSON.stringify(partial.content)).not.toContain("contentBase64");
+      const badRange = await client.callTool({
+        name: "context.read", arguments: { target: "draft", range: { start: -1, end: 2 } },
+      });
+      expect(badRange.isError).toBe(true);
+      expect(JSON.stringify(badRange.content)).toContain("REQUEST_INVALID");
       const invalidBatch = await client.callTool({
         name: "changes.proposeBatch",
         arguments: {

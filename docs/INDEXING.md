@@ -12,6 +12,7 @@ ProjectIndex.registered(appData, registrationId), .run(appData, runId, working|b
 |---|---|
 | catalog | 같은 generation의 프로젝트·baseline·요소/리비전 목록. 웹 UI가 사용하는 서비스 operation이며 index CLI에는 별도 명령을 추가하지 않음 |
 | context-brief | [작가용 축약 조회](tasks/015a-brief-context.md) 내부 전용. 워커는 목록·본문을 결과에 담지 않는다. 에이전트 서비스가 검증된 스냅샷에서 지문·건수를 구한다. CLI·REST 공개 연산에는 포함하지 않는다. |
+| context-read | [작가용 구간 조회](tasks/015b-section-reads.md) 내부 전용. 조회 전후에 검증한 스냅샷을 사용하며 작업 초안은 현재 작업 파일에서만 읽는다. |
 | exact / selected | exact 고정 revision / baseline이 선택한 revision의 원문·metadata |
 | search | 제목·별칭·ID/전문 검색, 제한된 요약/snippet, history/files는 명시 선택 |
 | reverse | exact target의 직접·간접 역참조와 경로, 활성 closure 기본/history 선택 |
@@ -24,6 +25,12 @@ ProjectIndex.registered(appData, registrationId), .run(appData, runId, working|b
 | story-options / story / game | 장면·관점 선택지와 조회, 게임 규칙과 빌드 관찰 |
 
 baseline/scope를 명시할 수 있다. selected/search/reverse/state/state-input은 continuity/platform/mode를 검증한다. baseline으로 단일 scope를 결정할 수 없고 제한 차원이 여러 후보면 명시 입력을 요구한다. analyze는 baseline 전체를 검사하므로 별도 scope 필터를 받지 않는다. diff는 비교 기반이며 3-way merge나 통합은 제공하지 않는다.
+
+## 구간 위치와 캐시
+
+작가용 `context.read`는 작업과 관점을 확인한 뒤 [구간 색인](../packages/indexer/src/sections.ts)을 실행별 메모리에 만든다. 본문 지문이 같은 자료는 행과 구조 정보를 재사용한다. 캐시에는 권한이나 조회 대상 목록을 저장하지 않는다. 원문 리비전·작업 초안 구분과 baseline의 선택 목록은 매번 [검증한 입력](../packages/agent-core/src/section-read.ts)에서 결정한다. 기존 SQLite 파일과 프로젝트 저장 형식은 그대로 유지한다.
+
+보관 비용은 문자열 길이와 줄 수로 추정한다. 예산을 넘으면 캐시를 비우고, 단일 문서가 예산보다 크면 행을 순차 처리한다. 검색은 선택한 본문을 순서대로 확인한다. 검색 결과 수에 비례하는 속도를 보장하지 않는다. 재생성 시 행 번호·코드 포인트 위치·구간 지문으로 동일 구간을 확인한다.
 
 ## generation과 실패
 

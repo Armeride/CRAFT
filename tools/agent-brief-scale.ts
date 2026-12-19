@@ -65,6 +65,36 @@ async function compare(knowledge: RunKnowledge, entities: number, draft: string 
   return brief.stats.bytes;
 }
 
+async function compareSections(knowledge: RunKnowledge, entities: number) {
+  const full = await measure(knowledge, false);
+  const brief = await measure(knowledge, true);
+  const starting = knowledge.receipts.at(-1);
+  const bound = knowledge.execution.source !== null;
+  const start = performance.now();
+  const result = await knowledge.call("context.read", {
+    target: bound ? "draft" : "baseline", terms: bound ? ["도착"] : ["🌊끝", "항구"],
+  });
+  const readBytes = Buffer.byteLength(serializeToolResult(result));
+  const readMs = Math.round(performance.now() - start);
+  const receipt = knowledge.receipts.at(-1);
+  assert.equal(receipt?.snapshotToken, starting?.snapshotToken);
+  assert.equal(receipt?.tool, "context-read");
+  assert.deepEqual(receipt.targets, []);
+  const text = bound ? edited : original;
+  const points = Array.from(text);
+  assert.ok(receipt.sections);
+  assert.equal(receipt.sections.length, bound ? 1 : 2);
+  for (const item of receipt.sections) {
+    assert.deepEqual(item.target, bound ? "draft" : source);
+    assert.equal(item.bodyDigest, hash(text));
+    assert.equal(item.digest, hash(points.slice(item.start, item.end).join("")));
+  }
+  const total = brief.stats.bytes + readBytes;
+  assert.ok(readBytes <= 32768 && total < full.stats.bytes);
+  console.log(JSON.stringify({ entities, bound, fullBytes: full.stats.bytes, briefBytes: brief.stats.bytes,
+    readBytes, total, readMs, rssMiB: Math.round(process.memoryUsage.rss() / 1024 / 1024) }));
+}
+
 async function runFixture(home: string, entities: number, bound: boolean) {
   const root = join(home, "project"), app = join(home, "app");
   await writeScaleProject(root, { entities, revisions: 1 });
@@ -83,7 +113,10 @@ async function runFixture(home: string, entities: number, bound: boolean) {
     await measure(knowledge, false);
     await measure(knowledge, true);
     const first = await compare(knowledge, entities, null);
-    if (!bound) return first;
+    if (!bound) {
+      await compareSections(knowledge, entities);
+      return first;
+    }
     const save = async (draft: string, digest: string | null) => {
       await knowledge.tasks.saveDraft(run.runId, "ui-draft.md", draft, digest);
       await compare(knowledge, entities, draft);
@@ -91,6 +124,7 @@ async function runFixture(home: string, entities: number, bound: boolean) {
     await save("", null);
     await save(original, hash(""));
     await save(edited, hash(original));
+    await compareSections(knowledge, entities);
     return first;
   } finally { await knowledge.close(); }
 }

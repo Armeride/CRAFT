@@ -8,7 +8,7 @@
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
 - 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
 - [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
-- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~015A의 검증 범위를 확인한다. 015B 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~015B의 검증 범위를 확인한다. 015C 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
 
 ### 주요 절 바로가기
 
@@ -748,7 +748,7 @@ v1 시간 모델은 작품 내 명시적 정렬 키 `world_tick`(정수)와 `eve
 
 context manifest에는 요소 ID/리비전/anchor, 본문 지문, baseline Git snapshot, 검색 조건, 문맥 구성기 버전, 선택한 스킬 버전을 포함한다. 동적 상태를 사용하면 시점·actor·가정/사건 입력·상태 평가 정책 버전과 digest도 고정한다. 가정 결과는 그 가정과 함께 표시하며 confirmed 세계 사실로 섞지 않는다. 출력은 본문과 manifest를 분리한다. 대규모 원고 전체를 매번 주입하지 않는다.
 
-[현재 문맥 조회](../packages/agent-core/src/knowledge.ts)는 작가 모드에서 기본으로 원본 또는 목록과 작업 초안을 함께 반환한다. [015A](tasks/015a-brief-context.md)의 선택형 `brief`는 고정 원본과 현재 초안의 상태를 MCP 결과당 8 KiB 이내로 제공한다. 요약을 받은 사실로 본문 열람을 기록하지 않는다. 구간별 조회와 근거 추적은 [015B~E 설계](AGENT_ROADMAP.md)에서 다룬다. 선택한 근거를 읽었다는 사실만으로 수정 범위나 사용자 승인 범위가 늘어나지 않는다.
+[현재 문맥 조회](../packages/agent-core/src/knowledge.ts)는 작가 모드에서 기본으로 원본 또는 목록과 작업 초안을 함께 반환한다. [015A](tasks/015a-brief-context.md)의 선택형 `brief`는 고정 원본과 현재 초안의 상태를 MCP 결과당 8 KiB 이내로 제공한다. 요약을 받은 사실로 본문 열람을 기록하지 않는다. [015B](tasks/015b-section-reads.md)의 `context.read`는 반환한 구간과 지문만 열람 근거로 남긴다. 선택한 근거를 읽었다는 사실만으로 수정 범위나 사용자 승인 범위가 늘어나지 않는다.
 
 ### 9.3 재개 계약
 
@@ -998,7 +998,7 @@ App Server 연결부는 initialize, thread/turn, event stream, 요청 응답, in
 | 범위 | 도구 | 동작 |
 |---|---|---|
 | 공통 조회 | `knowledge.search`, `entity.get`, `references.reverse`, `context.build` | 제한 관점에서는 이 네 도구만 제공하고 허용된 공개 표현으로 결과를 제한한다. |
-| 작가 조회 | `entity.getMany`, `state.evaluate`, `state.compare`, `narrative.context`, `game.context`, `project.validate` | 고정 리비전 조회, 가정과 상태 평가, 도메인 조회·검증 |
+| 작가 조회 | `context.read`, `entity.getMany`, `state.evaluate`, `state.compare`, `narrative.context`, `game.context`, `project.validate` | 구간 검색·조회, 고정 리비전 조회, 가정과 상태 평가, 도메인 조회·검증 |
 | 작가 작업 | `task.checkpoint`, `changes.propose`, `changes.proposeBatch` | 체크포인트 보존과 미채택 새 리비전 제안. 검토·채택·통합은 사용자 절차로 분리한다. |
 
 [일괄 처리](tasks/014-agent-batches.md)는 1~32개 항목을 다룬다. 조회는 항목별 결과를 입력 순서대로 반환하고 제안은 요청 전체를 함께 검증·저장한다. 동일 요청을 재전송할 때는 같은 요청 ID와 내용을 사용한다.

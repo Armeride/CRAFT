@@ -18,7 +18,9 @@ import { isRevisionPair } from "../../indexer/src/types.js";
 import { batchFailure } from "../../tasks/src/agent-batch.js";
 import type { BatchRequest } from "../../tasks/src/agent-batch.js";
 import type { AgentExecution } from "./contracts.js";
-import { buildBrief } from "./brief.js";
+import { SectionIndex } from "../../indexer/src/sections.js";
+import { readSections, type ReadEvidence, type SectionRequest } from "./section-read.js";
+import { buildBrief, type ContextInputs } from "./brief.js";
 
 const identifier = { type: "string", pattern: "^[a-z][a-z0-9_-]{0,255}$" };
 const view = { enum: ["basis", "working"] };
@@ -81,7 +83,25 @@ const batchSchema = schema({
   },
 }, ["requestId", "expectedSnapshot", "items"]);
 
+const sectionOffset = { type: "integer", minimum: 0, maximum: 999999999 };
+const sectionSchema = schema({
+  target: { oneOf: [
+    { enum: ["source", "draft", "baseline"] },
+    schema({ entityId: identifier, revisionId: identifier }, ["entityId", "revisionId"]),
+  ] },
+  view, expectedSnapshot: proposalIdentity.expectedSnapshot, anchor: identifier,
+  terms: { type: "array", minItems: 1, maxItems: 8, uniqueItems: true,
+    items: { ...boundedText(128), pattern: "^(?=.*\\S)[^\\r\\n]+$" } },
+  range: schema({ start: sectionOffset, end: sectionOffset }, ["start", "end"]),
+  cursor: { type: "string", pattern: "^[0-9]{1,9}\\.[0-9]{1,9}\\.[a-f0-9]{64}$" },
+}, ["target"]);
+
 export const knowledgeTools = [
+  {
+    name: "context.read",
+    description: "Read up to 12 sections (32 KiB). target is source (bound revision), draft (live), {entityId,revisionId}, or baseline (selected revisions, requires terms). Optional terms match any literal, anchor filters by ID, range is [start,end) in Unicode code points for one document. expectedSnapshot checks workingFingerprint. Follow omitted.next or restart on BASE_CHANGED.",
+    inputSchema: sectionSchema,
+  },
   {
     name: "entity.getMany",
     description: "Read 1–32 exact entity/revision pairs from one snapshot. Ordered data entries contain data or a code. Split the request on SOURCE_SIZE_LIMIT.",
@@ -186,6 +206,7 @@ export const povKnowledgeTools = knowledgeTools.filter(tool => ['knowledge.searc
     : tool);
 
 const validator = new Ajv2020({ strict: false, validateFormats: false });
+const validSection = validator.compile<SectionRequest>(sectionSchema);
 const validBatch = validator.compile<BatchRequest>(batchSchema);
 const validProposalImages = validator.compile<{ sourcePath: string; alt: string }[]>(proposalImages);
 const validators = new Map(
@@ -196,6 +217,7 @@ const validators = new Map(
 );
 
 export interface KnowledgeReceipt {
+  sections?: ReadEvidence[];
   tool: string;
   view: "basis" | "working";
   snapshotToken: string;
@@ -233,11 +255,18 @@ function receiptTargets(files: ProjectSnapshot, args: Record<string, unknown>): 
   }];
 }
 
+function queryTargets(files: ProjectSnapshot, operation: string, args: Record<string, unknown>, data: unknown) {
+  if (operation === "exact-many" && Array.isArray(data))
+    return data.filter(isRevisionPair).flatMap(row => "data" in row ? receiptTargets(files, row) : []);
+  return receiptTargets(files, args);
+}
+
 export class RunKnowledge {
   external?: ManagedExternal;
   readonly tasks: TaskService;
   readonly receipts: KnowledgeReceipt[] = [];
   readonly managedFiles = new Map<string, string>();
+  private readonly sectionIndex = new SectionIndex();
   private indexes = new Map<string, ProjectIndex>();
   private tail: Promise<unknown> = Promise.resolve();
   private initialFiles: ReadonlyMap<string, SourceFile> | undefined;
@@ -357,6 +386,12 @@ export class RunKnowledge {
     return index;
   }
 
+  private contextualResult(operation: "context-brief" | "context-read", inputs: ContextInputs, args: Record<string, unknown>) {
+    if (operation === "context-brief") return { result: buildBrief(inputs, args), evidence: undefined };
+    if (!validSection(args)) throw fileFailure("REQUEST_INVALID", "Invalid section query", "project.yaml");
+    return readSections(inputs, this.sectionIndex, args);
+  }
+
   private async readWithEvidence(
     operation: Parameters<ProjectIndex["query"]>[0],
     args: Record<string, unknown>,
@@ -385,15 +420,20 @@ export class RunKnowledge {
         "Context inputs changed",
         "project.yaml",
       );
-    if (operation === "context-brief") {
-      const working = await this.workingSnapshot(selectedView, files);
-      result.data = buildBrief({
+    let sections: ReadEvidence[] | undefined;
+    if (operation === "context-brief" || operation === "context-read") {
+      const inputs = {
         execution: this.execution, taskId: run.taskId, basisCommit: run.basisCommit,
-        view: selectedView, snapshotToken: result.snapshotToken, files, working,
-      }, args);
+        view: selectedView, snapshotToken: result.snapshotToken, files,
+        working: await this.workingSnapshot(selectedView, files),
+      };
+      const page = this.contextualResult(operation, inputs, args);
+      result.data = page.result;
+      sections = page.evidence;
     }
     const receipt: KnowledgeReceipt = {
       tool: operation,
+      ...(sections ? { sections } : {}),
       view: selectedView,
       snapshotToken: result.snapshotToken,
       sourceFingerprint: result.sourceFingerprint,
@@ -403,9 +443,7 @@ export class RunKnowledge {
       ...(this.execution.perspective ? { perspective: this.execution.perspective } : {}),
       basisCommit: run.basisCommit,
       sourceCommit: headCommit,
-      targets: operation === 'exact-many' && Array.isArray(result.data)
-        ? result.data.filter(isRevisionPair).flatMap(row => 'data' in row ? receiptTargets(files, row) : [])
-        : receiptTargets(files, args),
+      targets: queryTargets(files, operation, args, result.data),
     };
     const path = join(
       this.appData,
@@ -580,6 +618,7 @@ export class RunKnowledge {
       }
       case "project.validate":
         return this.query("analyze", {}, selectedView);
+      case "context.read": return (await this.query("context-read", input, selectedView)).data;
       case "context.build": return this.context(input, selectedView);
       case "task.checkpoint": {
         await this.preserveReceipts();

@@ -75,6 +75,11 @@ describe("bound agent execution and preservation", () => {
       draft: { state: "present", comparison: "changed", bodyOmitted: true, range: { unit: "codePoint" } },
     });
     expect(JSON.stringify(brief)).not.toContain("Preserved original draft");
+    const partial = (target: string) => f.service.callTool(started.id, "context.read", {
+      target, view: "basis", expectedSnapshot: before.fingerprint, range: { start: 0, end: 3 },
+    });
+    await expect(partial("source")).resolves.toMatchObject({ sections: [{ target: source, text: "# 기" }] });
+    await expect(partial("draft")).resolves.toMatchObject({ sections: [{ target: "draft", text: "Pre" }] });
     const items = ["one", "two"].map(temporaryId => ({ temporaryId, title: temporaryId, body: temporaryId }));
     const request = { requestId: randomUUID(), expectedSnapshot: before.fingerprint, items };
     await expect(f.service.callTool(started.id, "changes.proposeBatch", {
@@ -87,6 +92,7 @@ describe("bound agent execution and preservation", () => {
     await expect(f.service.callTool(started.id, "context.build", {
       mode: "brief", view: "basis", expectedSnapshot: before.fingerprint,
     })).rejects.toThrow("BASE_CHANGED");
+    await expect(partial("draft")).rejects.toThrow("BASE_CHANGED");
     expect(saved.entities.size).toBe(before.entities.size);
     const original = before.entities.get(source.entityId)?.revisions;
     const revisions = saved.entities.get(source.entityId)?.revisions;

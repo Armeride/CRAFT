@@ -1,10 +1,11 @@
+import { pointCount } from "../../indexer/src/sections.js";
 import type { ProjectSnapshot } from "../../domain/src/model.js";
 import { fileFailure, hash } from "../../project-fs/src/files.js";
 import type { AgentExecution } from "./contracts.js";
 import { serializeToolResult } from "./metrics.js";
 
 const budget = 8 * 1024;
-interface Inputs {
+export interface ContextInputs {
   execution: Pick<AgentExecution, "id" | "source" | "baselineId" | "runId">;
   taskId: string;
   basisCommit: string;
@@ -12,15 +13,6 @@ interface Inputs {
   snapshotToken: string;
   files: ProjectSnapshot;
   working: ProjectSnapshot;
-}
-
-function pointCount(text: string, end: number) {
-  let count = 0, i = 0;
-  while (i < end) {
-    i += (text.codePointAt(i) ?? 0) > 0xffff ? 2 : 1;
-    count++;
-  }
-  return count;
 }
 
 function previousPoint(text: string, end: number) {
@@ -46,7 +38,7 @@ function changedRange(before: string, after: string) {
   return { unit: "codePoint", start, sourceEnd: pointCount(before, a), draftEnd: pointCount(after, b) };
 }
 
-function describeBodies({ execution, files, taskId, working }: Inputs) {
+function describeBodies({ execution, files, taskId, working }: ContextInputs) {
   const pair = execution.source;
   const revision = pair && files.entities.get(pair.entityId)?.revisions.get(pair.revisionId);
   const body = revision && files.files.get(revision.bodyPath);
@@ -76,7 +68,7 @@ function kindCounts(files: ProjectSnapshot, baselineId: string) {
   return Object.fromEntries(counts);
 }
 
-export function buildBrief(inputs: Inputs, args: Record<string, unknown>) {
+export function buildBrief(inputs: ContextInputs, args: Record<string, unknown>) {
   const { execution, taskId, view, files, working, basisCommit, snapshotToken } = inputs;
   if (args["expectedSnapshot"] !== undefined && args["expectedSnapshot"] !== working.fingerprint)
     throw fileFailure("BASE_CHANGED", "Refresh the working fingerprint", "project.yaml");
@@ -84,7 +76,7 @@ export function buildBrief(inputs: Inputs, args: Record<string, unknown>) {
     mode: "brief", taskId, runId: execution.runId, basisCommit, view, snapshotToken,
     baselineId: execution.baselineId, perspective: "author", workingFingerprint: working.fingerprint,
     selection: null, ...describeBodies(inputs),
-    nextTools: execution.source ? ["entity.get", "references.reverse", "context.build"] : ["knowledge.search", "entity.getMany", "context.build"],
+    nextTools: execution.source ? ["context.read", "entity.get", "references.reverse", "context.build"] : ["context.read", "knowledge.search", "entity.getMany", "context.build"],
   };
   const extensions = Object.entries(working.project.extensions);
   const counts = execution.source ? [] : Object.entries(kindCounts(files, execution.baselineId));

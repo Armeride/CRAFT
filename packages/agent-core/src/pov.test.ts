@@ -69,6 +69,8 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
           expect(await context.tool("context.build", {})).toMatchObject({
             context: { perspective: "reader" },
           });
+          await expect(context.tool("context.read", { target: "baseline", terms: [secret] })).rejects.toThrow("REQUEST_INVALID");
+          await expect(context.tool("context.read", { target: "draft" })).rejects.toThrow("REQUEST_INVALID");
           const search = await context.tool("knowledge.search", { text: secret });
           expect(search).toMatchObject({ data: { hits: [] } });
           expect(search).not.toHaveProperty("snapshot");
