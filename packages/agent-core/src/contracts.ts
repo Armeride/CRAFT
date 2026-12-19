@@ -50,6 +50,14 @@ export interface AgentAnswer {
   answers?: Record<string, string[]>;
 }
 
+export interface ToolTransfer {
+  requestBytes: number;
+  responseBytes: number;
+  resultBytes: number;
+  duplicateBodies: number;
+  omittedBodies: number;
+}
+
 export interface AgentEvent {
   sequence: number;
   type:
@@ -71,6 +79,7 @@ export interface AgentEvent {
   request?: AgentRequest;
   usage?: Record<string, number>;
   durationMs?: number;
+  transfer?: ToolTransfer;
 }
 
 import type { Perspective } from '../../domain/src/story-contracts.js';
@@ -79,7 +88,11 @@ export interface AgentExecution {
   metrics?: {
     elapsedMs?: number;
     usage?: Record<string, number>;
-    tools: { name: string; calls: number; failures: number; totalMs: number; maxMs: number }[];
+    promptBytes?: { total: number; skills: number; continuation: number };
+    tools: {
+      name: string; calls: number; failures: number; totalMs: number; maxMs: number;
+      transfer?: ToolTransfer & { calls: number; maxRequestBytes: number; maxResponseBytes: number; maxResultBytes: number };
+    }[];
   };
   version: 1;
   id: string;

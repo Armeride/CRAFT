@@ -11,6 +11,7 @@ ProjectIndex.registered(appData, registrationId), .run(appData, runId, working|b
 | operation | 현재 결과 |
 |---|---|
 | catalog | 같은 generation의 프로젝트·baseline·요소/리비전 목록. 웹 UI가 사용하는 서비스 operation이며 index CLI에는 별도 명령을 추가하지 않음 |
+| context-brief | [작가용 축약 조회](tasks/015a-brief-context.md) 내부 전용. 워커는 목록·본문을 결과에 담지 않는다. 에이전트 서비스가 검증된 스냅샷에서 지문·건수를 구한다. CLI·REST 공개 연산에는 포함하지 않는다. |
 | exact / selected | exact 고정 revision / baseline이 선택한 revision의 원문·metadata |
 | search | 제목·별칭·ID/전문 검색, 제한된 요약/snippet, history/files는 명시 선택 |
 | reverse | exact target의 직접·간접 역참조와 경로, 활성 closure 기본/history 선택 |

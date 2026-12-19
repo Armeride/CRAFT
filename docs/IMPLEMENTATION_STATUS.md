@@ -1,8 +1,8 @@
 # 구현 상태
 
-2026-12-19 문서 정리 기준은 `codex/agent-metrics`의 [a397fdf](https://github.com/Armeride/CRAFT/commit/a397fdf31aa1aadfd66e423433ab226ec85f2e5a)다. 이 커밋에는 `main`의 `3c50b16` 이후 작업 012~014가 들어 있다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
+2026-12-19 · `codex/agent-metrics`의 `246d78f`에서 [015A 첫 응답 축약과 전송량 계측](tasks/015a-brief-context.md)을 구현했다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
 
-**다음 개발 작업은 [015A 첫 응답 축약과 전송량 계측](tasks/015a-brief-context.md)이다.** [에이전트 개선 계획](AGENT_ROADMAP.md)은 소설·설정집·게임에 공통으로 적용한다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 별도 이관 사례다. 015 이후의 구간 조회·수정, 선택 통합과 실제 자료 이관은 구현 범위에 포함되지 않는다.
+**다음 개발 작업은 [015B 구간 검색과 조회](tasks/015b-section-reads.md)다.** [에이전트 개선 계획](AGENT_ROADMAP.md)은 소설·설정집·게임에 공통으로 적용한다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 별도 이관 사례다. 구간 조회·수정, 선택 통합과 실제 자료 이관은 아직 구현하지 않았다.
 
 ## 지원 범위
 
@@ -17,9 +17,11 @@
 | [012 계측](tasks/012-agent-metrics.md) | 실행 시간·도구 호출·실패·공급자 사용량을 기록하고 화면에 표시한다. 미보고는 0과 구분한다. |
 | [013 스냅샷](tasks/013-agent-snapshot-reuse.md) | 고정 커밋과 검증된 조회 결과를 재사용하며 작업 파일의 외부 변경을 검사한다. |
 | [014 일괄 처리](tasks/014-agent-batches.md) | 작가 모드에서 `entity.getMany`와 `changes.proposeBatch`로 최대 32개 항목을 처리한다. 개별 제안은 미채택 상태로 저장하며 편집기는 마지막 초안을 보여준다. |
+| [015A 첫 응답](tasks/015a-brief-context.md) | 작가 모드에서 `context.build({mode:"brief"})`를 선택하면 원문·초안 전문 없이 지문과 상태를 확인한다. 기존 기본 호출은 유지한다. 실행 기록에 시작 지시와 MCP 전송량을 바이트로 남긴다. |
 
 ## 검증 근거와 남은 한계
 
+- [015A 합성 문서 시험](tasks/015a-brief-context.md#합성-문서-비교)에서 14만 자 원문과 같은 초안의 MCP 결과는 638,037→948바이트였다. 대상 없는 작업의 문서·관계를 10배로 늘려도 축약 결과는 723→724바이트였다. Windows에서 `check:fast`, `check`(32파일 244건), `check:security`를 통과했다. 실제 모델의 입력 토큰과 작업 완료 비용은 미검증이다.
 - 2026-12-19 Windows 네이티브 환경에서 문서와 테스트를 정리했다. 파일 심볼릭 링크 생성이 `EPERM`으로 거부돼 [회귀 시험](../packages/project-fs/src/files.test.ts)에서 같은 경로에 정션을 만들어 거부 코드와 경로를 확인했다. 제품 코드는 변경하지 않았다. `check:fast`, `check`(31파일 241건), `check:security`, `git diff --check`를 통과했다. 기준 커밋의 원격 CI 실행 기록은 없었다.
 - 012~014의 Windows 기준은 Node 24.21.0, npm 11.19.0이다. 014의 `check:fast`, `check`(Vitest 31파일 241건), `check:security`가 통과했다. 012에서 Chrome 에이전트 시험 2건을 통과했다. 014에서 전체 Chrome E2E·원격 CI·실제 모델은 실행하지 않았다. [실제 공급자 시험](validation/phase6-provider-smoke-2026-11-18.json)은 2026-11-18 당시 결과다.
 - 013의 1,000요소 일반 색인에서 exact p95 200ms와 증분 점검 1초 목표는 미달했다. 014의 모델 없는 6건 실험에서 에이전트 시간은 60.619초에서 24.862초로 줄고 최대 상주 메모리는 801 MiB에서 1,355 MiB로 늘었다. 토큰 절감과 대량 작업의 메모리 한도는 별도 검증이 필요하다.

@@ -65,6 +65,7 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
           expect(
             await canUse("Bash", { command: "read" }, permission),
           ).toMatchObject({ behavior: "deny" });
+          await expect(context.tool("context.build", { mode: "brief" })).rejects.toThrow("CONTEXT_FORBIDDEN");
           expect(await context.tool("context.build", {})).toMatchObject({
             context: { perspective: "reader" },
           });

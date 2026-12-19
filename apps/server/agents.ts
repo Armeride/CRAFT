@@ -1,4 +1,5 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { contextBodyCounts, serializeToolResult } from "../../packages/agent-core/src/metrics.js";
 import { externalTools } from '../../packages/agent-core/src/external.js';
 import { registerContinuationRoutes } from './continuation.js';
 import {
@@ -16,11 +17,15 @@ import { TaskService } from "../../packages/tasks/src/service.js";
 import { ValidationFailure } from "../../packages/domain/src/model.js";
 import { HttpCommands } from "./commands.js";
 
+function isToolInput(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function toolFailure(error: unknown) {
   const diagnostic = error instanceof ValidationFailure ? error.diagnostics[0] : undefined;
   const code = diagnostic?.code ?? (error instanceof AgentError ? error.code : "REQUEST_FAILED");
   const itemIndex = diagnostic?.params?.["itemIndex"];
-  return JSON.stringify({ code, ...(typeof itemIndex === "number" ? { itemIndex } : {}) });
+  return { code, ...(typeof itemIndex === "number" ? { itemIndex } : {}) };
 }
 
 interface Options extends AgentServiceOptions {
@@ -50,6 +55,7 @@ export async function registerAgentRoutes(
   options: Options,
 ): Promise<AgentService> {
   const service = new AgentService(options.appData, options);
+  const bodySizes = new WeakMap<FastifyRequest, number>();
   const tasks = new TaskService(options.appData);
   const commands = new HttpCommands(options.appData);
   await service.initialize();
@@ -222,6 +228,12 @@ export async function registerAgentRoutes(
   }>(
     "/mcp/:id",
     {
+      preParsing(request, _reply, payload, done) {
+        let size = 0;
+        payload.on("data", (chunk: Buffer) => { size += chunk.byteLength; });
+        payload.on("end", () => { bodySizes.set(request, size); });
+        done(null, payload);
+      },
       schema: {
         params,
         body: {
@@ -262,35 +274,29 @@ export async function registerAgentRoutes(
           error: { code: -32601, message: "Unknown method" },
         };
       const args = request.body.params ?? {};
+      const envelope = (result: string) => `{"jsonrpc":"2.0","id":${JSON.stringify(id)},"result":${result}}`;
+      let response: string | undefined;
       try {
         const input = args["arguments"] ?? {};
-        if (
-          typeof args["name"] !== "string" ||
-          !input ||
-          typeof input !== "object" ||
-          Array.isArray(input)
-        )
+        if (typeof args["name"] !== "string" || !isToolInput(input))
           throw new AgentError("REQUEST_INVALID");
-        const result = await service.callTool(
-          request.params.id,
-          args["name"],
-          input as Record<string, unknown>,
-        );
-        return {
-          jsonrpc: "2.0",
-          id,
-          result: { content: [{ type: "text", text: JSON.stringify(result) }] },
-        };
+        const name = args["name"];
+        await service.callTool(request.params.id, name, input, outcome => {
+          const failed = "error" in outcome;
+          const value = failed ? toolFailure(outcome.error) : outcome.value;
+          const result = serializeToolResult(value, failed);
+          response = envelope(result);
+          return {
+            requestBytes: bodySizes.get(request) ?? 0,
+            responseBytes: Buffer.byteLength(response),
+            resultBytes: Buffer.byteLength(result),
+            ...contextBodyCounts(name === "context.build" ? value : null),
+          };
+        });
       } catch (error) {
-        return {
-          jsonrpc: "2.0",
-          id,
-          result: {
-            isError: true,
-            content: [{ type: "text", text: toolFailure(error) }],
-          },
-        };
+        response = envelope(serializeToolResult(toolFailure(error), true));
       }
+      return reply.type("application/json; charset=utf-8").send(response);
     },
   );
   app.get("/mcp/:id", async (_request, reply) => reply.code(405).send());

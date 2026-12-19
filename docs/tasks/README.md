@@ -2,7 +2,7 @@
 
 [현재 구현 상태](../IMPLEMENTATION_STATUS.md) · [개발 시작](../START_HERE.md) · [CRAFT 에이전트 개선 계획](../AGENT_ROADMAP.md)
 
-다음 작업인 [015A 첫 응답 축약과 전송량 계측](015a-brief-context.md)은 구현 전이다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
+다음 작업은 [015B 구간 검색과 조회](015b-section-reads.md)다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
 
 | 작업 | 범위 |
 |---|---|
@@ -16,5 +16,6 @@
 | [012](012-agent-metrics.md) | 실행·도구 호출 시간과 토큰 사용량 |
 | [013](013-agent-snapshot-reuse.md) | 조회 스냅샷 재사용과 외부 변경 검사 |
 | [014](014-agent-batches.md) | MCP 일괄 조회·초안 제안과 재시도 |
+| [015A](015a-brief-context.md) | 선택형 첫 응답 축약·전송량 계측과 합성 장문 비교 |
 
 새 작업은 번호와 주제를 파일명에 넣고 요청·범위·결정·인수 기준·실행 결과·남은 한계를 기록한다. 작업 기록의 날짜별 계획보다 [구현 상태](../IMPLEMENTATION_STATUS.md)와 최신 개선 계획을 우선한다.

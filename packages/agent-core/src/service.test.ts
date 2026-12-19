@@ -66,6 +66,15 @@ describe("bound agent execution and preservation", () => {
       requestId: randomUUID(), provider: "fake", prompt: "Alternative drafts",
     }, "http://127.0.0.1:4173");
     const before = await f.tasks.project(f.run.runId);
+    const brief = await f.service.callTool(started.id, "context.build", {
+      mode: "brief", view: "basis", expectedSnapshot: before.fingerprint,
+    });
+    expect(brief).toMatchObject({
+      taskId: f.run.taskId, basisCommit: f.run.basisCommit, view: "basis", workingFingerprint: before.fingerprint,
+      source: { ...source, bodyOmitted: true },
+      draft: { state: "present", comparison: "changed", bodyOmitted: true, range: { unit: "codePoint" } },
+    });
+    expect(JSON.stringify(brief)).not.toContain("Preserved original draft");
     const items = ["one", "two"].map(temporaryId => ({ temporaryId, title: temporaryId, body: temporaryId }));
     const request = { requestId: randomUUID(), expectedSnapshot: before.fingerprint, items };
     await expect(f.service.callTool(started.id, "changes.proposeBatch", {
@@ -75,6 +84,9 @@ describe("bound agent execution and preservation", () => {
       items: items.map(({ temporaryId }) => ({ temporaryId, entityId: source.entityId })),
     });
     const saved = await f.tasks.project(f.run.runId);
+    await expect(f.service.callTool(started.id, "context.build", {
+      mode: "brief", view: "basis", expectedSnapshot: before.fingerprint,
+    })).rejects.toThrow("BASE_CHANGED");
     expect(saved.entities.size).toBe(before.entities.size);
     const original = before.entities.get(source.entityId)?.revisions;
     const revisions = saved.entities.get(source.entityId)?.revisions;

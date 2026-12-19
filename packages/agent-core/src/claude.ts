@@ -73,6 +73,8 @@ export async function consumeClaudeStream(
         usage: {
           inputTokens: message.usage.input_tokens,
           outputTokens: message.usage.output_tokens,
+          ...(typeof message.usage.cache_read_input_tokens === "number" ? { cachedInputTokens: message.usage.cache_read_input_tokens } : {}),
+          ...(typeof message.usage.cache_creation_input_tokens === "number" ? { cacheCreationInputTokens: message.usage.cache_creation_input_tokens } : {}),
         },
       });
       succeeded = true;

@@ -18,6 +18,7 @@ import { isRevisionPair } from "../../indexer/src/types.js";
 import { batchFailure } from "../../tasks/src/agent-batch.js";
 import type { BatchRequest } from "../../tasks/src/agent-batch.js";
 import type { AgentExecution } from "./contracts.js";
+import { buildBrief } from "./brief.js";
 
 const identifier = { type: "string", pattern: "^[a-z][a-z0-9_-]{0,255}$" };
 const view = { enum: ["basis", "working"] };
@@ -124,8 +125,12 @@ export const knowledgeTools = [
   {
     name: "context.build",
     description:
-      "Read task context and the current workingFingerprint required for changes.propose. The optional view is basis or working.",
-    inputSchema: schema({ view }),
+      "Read task context and the workingFingerprint required for changes.propose. Author mode brief omits bodies. Only in brief mode, expectedSnapshot checks the working fingerprint and cursor continues the same view. On BASE_CHANGED restart without either. Omit mode for full context.",
+    inputSchema: schema({
+      view, mode: { const: "brief", type: "string" },
+      cursor: { type: "string", pattern: "^[1-9][0-9]{0,8}\\.[a-f0-9]{64}$" },
+      expectedSnapshot: proposalIdentity.expectedSnapshot,
+    }),
   },
   ...[
     ['state.evaluate', 'Evaluate a state at an explicit world tick or with a fixed hypothetical scenario.'],
@@ -175,7 +180,10 @@ export const knowledgeTools = [
   },
 }));
 
-export const povKnowledgeTools = knowledgeTools.filter(tool => ['knowledge.search', 'entity.get', 'references.reverse', 'context.build'].includes(tool.name));
+export const povKnowledgeTools = knowledgeTools.filter(tool => ['knowledge.search', 'entity.get', 'references.reverse', 'context.build'].includes(tool.name))
+  .map(tool => tool.name === "context.build"
+    ? { ...tool, description: "Read disclosed context from the bound perspective.", inputSchema: schema({ view }) }
+    : tool);
 
 const validator = new Ajv2020({ strict: false, validateFormats: false });
 const validBatch = validator.compile<BatchRequest>(batchSchema);
@@ -340,21 +348,22 @@ export class RunKnowledge {
     return (await this.readWithEvidence(operation, args, selectedView, scope)).response;
   }
 
+  private async boundIndex(selectedView: "basis" | "working") {
+    let index = this.indexes.get(selectedView);
+    if (!index) {
+      index = await ProjectIndex.run(this.appData, this.execution.runId, selectedView);
+      this.indexes.set(selectedView, index);
+    }
+    return index;
+  }
+
   private async readWithEvidence(
     operation: Parameters<ProjectIndex["query"]>[0],
     args: Record<string, unknown>,
     selectedView: "basis" | "working",
     scope?: QueryScope,
   ) {
-    let index = this.indexes.get(selectedView);
-    if (!index) {
-      index = await ProjectIndex.run(
-        this.appData,
-        this.execution.runId,
-        selectedView,
-      );
-      this.indexes.set(selectedView, index);
-    }
+    const index = await this.boundIndex(selectedView);
     const { envelope: result, snapshot: files, headCommit } = await index.queryForReceipt(operation, args, {
       scopeToken: index.scopeToken,
       baselineId: this.execution.baselineId,
@@ -376,6 +385,13 @@ export class RunKnowledge {
         "Context inputs changed",
         "project.yaml",
       );
+    if (operation === "context-brief") {
+      const working = await this.workingSnapshot(selectedView, files);
+      result.data = buildBrief({
+        execution: this.execution, taskId: run.taskId, basisCommit: run.basisCommit,
+        view: selectedView, snapshotToken: result.snapshotToken, files, working,
+      }, args);
+    }
     const receipt: KnowledgeReceipt = {
       tool: operation,
       view: selectedView,
@@ -476,6 +492,40 @@ export class RunKnowledge {
     return result;
   }
 
+  private async workingSnapshot(view: "basis" | "working", files: ProjectSnapshot) {
+    return view === "working" ? files : this.tasks.project(this.execution.runId);
+  }
+
+  private async context(input: Record<string, unknown>, selectedView: "basis" | "working") {
+    if (input["mode"] === "brief") {
+      if (this.execution.perspective) throw fileFailure("CONTEXT_FORBIDDEN", "Brief is unavailable", "project.yaml");
+      return (await this.query("context-brief", input, selectedView)).data;
+    }
+    if (input["cursor"] !== undefined || input["expectedSnapshot"] !== undefined)
+      throw fileFailure("REQUEST_INVALID", "Brief parameters require mode brief", "project.yaml");
+    if (this.execution.perspective) return this.projectedContext();
+    const source = this.execution.source;
+    const { response: context, files, taskId } = await this.readWithEvidence(
+      source ? "exact" : "catalog",
+      source
+        ? { entityId: source.entityId, revisionId: source.revisionId }
+        : {},
+      selectedView,
+    );
+    // A basis lookup still needs the live draft and write precondition.
+    const snapshot = await this.workingSnapshot(selectedView, files);
+    return {
+      context,
+      workingFingerprint: snapshot.fingerprint,
+      baselineId: this.execution.baselineId,
+      projectExtensions: snapshot.project.extensions,
+      source,
+      draft:
+        snapshot.files.get(`tasks/${taskId}/working/ui-draft.md`)
+          ?.text ?? "",
+    };
+  }
+
   private async invoke(
     name: string,
     input: Record<string, unknown>,
@@ -530,29 +580,7 @@ export class RunKnowledge {
       }
       case "project.validate":
         return this.query("analyze", {}, selectedView);
-      case "context.build": {
-        if (this.execution.perspective) return this.projectedContext();
-        const source = this.execution.source;
-        const { response: context, files, taskId } = await this.readWithEvidence(
-          source ? "exact" : "catalog",
-          source
-            ? { entityId: source.entityId, revisionId: source.revisionId }
-            : {},
-          selectedView,
-        );
-        // A basis lookup still needs the live draft and write precondition.
-        const snapshot = selectedView === "working" ? files : await this.tasks.project(this.execution.runId);
-        return {
-          context,
-          workingFingerprint: snapshot.fingerprint,
-          baselineId: this.execution.baselineId,
-          projectExtensions: snapshot.project.extensions,
-          source,
-          draft:
-            snapshot.files.get(`tasks/${taskId}/working/ui-draft.md`)
-              ?.text ?? "",
-        };
-      }
+      case "context.build": return this.context(input, selectedView);
       case "task.checkpoint": {
         await this.preserveReceipts();
         const run = await this.tasks.checkpoint(

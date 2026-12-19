@@ -214,6 +214,8 @@ function queryInsideTransaction(payload: { operation: string; args: Record<strin
   };
   let data: unknown;
   switch (payload.operation) {
+    // Only the verified snapshot and envelope are needed. Do not build a catalog or transfer bodies.
+    case 'context-brief': data = null; break;
     case 'catalog': data = { project: snapshot.project, edges: graphEdges(snapshot), baselines: [...snapshot.baselines.values()].map(value => value.value), entities: [...snapshot.entities.values()].map(entity => ({ entityId: entity.value.id, kind: entity.value.kind, selectedRevision: baseline.value.selected[entity.value.id] ?? null, revisions: [...entity.revisions.values()].map(record => ({ revisionId: record.meta.revision_id, title: record.meta.title, status: record.meta.status, tags: record.meta.tags ?? [], scope: record.meta.scope, parents: record.meta.parents, references: record.references.length, createdAt: record.meta.created_at })) })) }; break;
     case 'exact': data = item(string('entityId'), string('revisionId')); break;
     case 'exact-many': data = exactMany(snapshot, args['targets'], item); break;

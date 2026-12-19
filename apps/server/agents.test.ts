@@ -232,6 +232,44 @@ describe("internal MCP and browser agent boundary", () => {
       expect(builds.filter(event => event.type === "tool.completed").map(event => event.code ?? null)).toEqual([
         "REQUEST_INVALID", null, null, null,
       ]);
+      const briefCall = async (args: Record<string, unknown>) => {
+        const body = JSON.stringify({
+          jsonrpc: "2.0", id: "요청", method: "tools/call", params: { name: "context.build", arguments: args },
+        }, null, 2) + "\n";
+        const reply = await app.inject({
+          method: "POST", url, headers: { ...bearer, "content-type": "application/json" }, payload: body,
+        });
+        const { result } = reply.json<{ result: { content: { text: string }[] } }>();
+        const current = (await app.inject({ url: `/api/agent-executions/${record.id}`, headers })).json<AgentExecution>();
+        const transfer = current.events.at(-1)?.transfer;
+        expect(transfer).toEqual({
+          requestBytes: Buffer.byteLength(body), responseBytes: reply.rawPayload.length,
+          resultBytes: Buffer.byteLength(JSON.stringify(result)), duplicateBodies: 0, omittedBodies: 0,
+        });
+        expect(transfer?.resultBytes).toBeLessThanOrEqual(8192);
+        const value: unknown = JSON.parse(result.content.at(0)?.text ?? "null");
+        return { current, value };
+      };
+      expect((await briefCall({ mode: "unknown" })).value).toEqual({ code: "REQUEST_INVALID" });
+      expect((await briefCall({ expectedSnapshot: "0".repeat(64) })).value).toEqual({ code: "REQUEST_INVALID" });
+      expect((await briefCall({ mode: "brief", expectedSnapshot: "0".repeat(64) })).value).toEqual({ code: "BASE_CHANGED" });
+      const { current, value } = await briefCall({ mode: "brief" });
+      expect(value).toMatchObject({
+        mode: "brief", source: null, selection: null, perspective: "author",
+        draft: { state: "absent", comparison: "unavailable" },
+      });
+      expect(value).toHaveProperty("kindCounts");
+      expect(value).not.toHaveProperty("context");
+      expect(current.metrics?.promptBytes?.total).toBe(Buffer.byteLength(context.prompt));
+      expect(current.metrics?.promptBytes?.continuation).toBeGreaterThan(0);
+      expect(JSON.stringify(current.metrics)).not.toContain(context.mcp.token);
+      const samples = current.events.filter(event => event.tool === "context.build").flatMap(event => event.transfer ?? []);
+      expect(current.metrics?.tools.find(row => row.name === "context.build")).toMatchObject({
+        calls: 8, failures: 4, transfer: {
+          calls: 8, resultBytes: samples.reduce((sum, sample) => sum + sample.resultBytes, 0),
+          maxResponseBytes: Math.max(...samples.map(sample => sample.responseBytes)),
+        },
+      });
       const read = JSON.parse(
         (built.content as { text: string }[])[0]!.text,
       ) as { workingFingerprint: string };

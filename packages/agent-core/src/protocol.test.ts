@@ -124,7 +124,7 @@ describe("native protocol and process boundaries", () => {
     expect(sessions).toEqual(["fixture_session"]);
     expect(
       events.find((event) => event.type === "usage.updated")?.usage,
-    ).toEqual({ inputTokens: 11, outputTokens: 4 });
+    ).toEqual({ inputTokens: 11, outputTokens: 4, cachedInputTokens: 7, cacheCreationInputTokens: 0 });
     async function* missingResult() {
       yield messages[0]!;
     }

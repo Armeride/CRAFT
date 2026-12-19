@@ -1,10 +1,10 @@
 # CRAFT 에이전트 개선 계획
 
-2026-12-19 · 구현 기준 [a397fdf](https://github.com/Armeride/CRAFT/commit/a397fdf31aa1aadfd66e423433ab226ec85f2e5a) · 다음 작업 [015A 첫 응답 축약과 전송량 계측](tasks/015a-brief-context.md)
+2026-12-19 · [015A 첫 응답 축약과 전송량 계측](tasks/015a-brief-context.md) 구현 · 다음 작업 [015B 구간 검색과 조회](tasks/015b-section-reads.md)
 
 장면 한 문장이나 규칙 한 구절을 고칠 때 사용자가 **무엇을 근거로 어디를 바꿨고, 무엇이 그대로인지** 확인할 수 있어야 한다. 설정집처럼 여러 초안을 만들 때는 출처별로 검토하고 보류한 부분부터 다시 시작할 수 있어야 한다.
 
-015 이후는 설계안이다. [명세 9절](PROJECT_SPEC.md#9-검색문맥-구성재개)과 [요구사항](REQUIREMENTS.md)을 따른다. [GreatVoyage 분석](GREATVOYAGE_ROADMAP.md)은 긴 문서와 복잡한 의존 관계의 시험 사례다. 한 사람이 직접 작성한 프로젝트에도 같은 흐름을 적용한다.
+015B 이후는 설계안이다. [명세 9절](PROJECT_SPEC.md#9-검색문맥-구성재개)과 [요구사항](REQUIREMENTS.md)을 따른다. [GreatVoyage 분석](GREATVOYAGE_ROADMAP.md)은 긴 문서와 복잡한 의존 관계의 시험 사례다. 한 사람이 직접 작성한 프로젝트에도 같은 흐름을 적용한다.
 
 ## 사용자가 선택하는 작업 범위
 
@@ -21,7 +21,7 @@
 
 ## 현재 구현과 변경 지점
 
-- [012 계측](tasks/012-agent-metrics.md)은 실행 시간, 호출 수와 공급자 사용량을 기록한다. 시작 프롬프트·MCP 전송량, 재시도와 승인까지의 비용을 추가한다. [013](tasks/013-agent-snapshot-reuse.md)의 조회 전후 검사와 [014](tasks/014-agent-batches.md)의 일괄 처리·재시도 방식은 유지한다. 현재 일괄 처리의 단위는 완전한 리비전이다.
+- [012 계측](tasks/012-agent-metrics.md)의 실행 시간, 호출 수와 공급자 사용량에 [015A](tasks/015a-brief-context.md)에서 시작 프롬프트와 MCP 전송량을 추가했다. 승인까지의 재시도와 재작업 비용은 후속 비교 대상이다. [013](tasks/013-agent-snapshot-reuse.md)의 조회 전후 검사와 [014](tasks/014-agent-batches.md)의 일괄 처리·재시도 방식은 유지한다. 현재 일괄 처리의 단위는 완전한 리비전이다.
 - [웹 통합 준비](../apps/web/src/ManualWorkspace.tsx)는 미처리 제안 전부를 보내고 [서버](../packages/tasks/src/integration.ts#L62-L76)도 완전한 집합을 요구한다. 016C는 서버의 후보 커밋 구성과 재개 방식까지 변경한다.
 - [010의 설정집 검토](tasks/010-sourcebook-migration-review.md)는 016B~C에서 이어간다. 원본에 묶인 여러 제안은 같은 부모의 대안이다. 묶음 저장 성공과 각 항목의 채택은 별개다.
 
