@@ -9,6 +9,8 @@ import { appendImageReference } from '../../project-fs/src/images.js';
 import { getRegistration } from './projects.js';
 import { loadCommittedProject } from '../../project-fs/src/git-baseline.js';
 import { TaskService } from './service.js';
+import { planSectionEdits } from './section-edits.js';
+import type { BoundSelection, DraftRead, EditRequest } from './section-contracts.js';
 import { planBatch } from './agent-batch.js';
 import type { BatchBinding, BatchRequest, BatchResult } from './agent-batch.js';
 
@@ -104,15 +106,27 @@ export class ManualService {
     if (command.type !== 'revision' || command.value.status !== 'draft' || command.value.select) throw fileFailure('AGENT_WRITE_FORBIDDEN', 'Agent changes must be unselected draft revisions', 'project.yaml');
     return this.execute(runId, expectedSnapshot, requestId, command, agentId, images);
   }
+  async executeSectionEdits(runId: string, request: EditRequest, selection: BoundSelection, reads: readonly DraftRead[],
+    agentId: NonNullable<Checkpoint['provider_hint']>['type']): Promise<ManualResult> {
+    const digest = hash(canonicalJson({ type: 'section-edits', agentId, selection, request }));
+    return this.applyCommand(runId, request.expectedSnapshot, request.requestId, digest, (snapshot, task) => ({
+      type: 'revision', value: planSectionEdits(snapshot, task.id, task.base.baseline_id, selection, request, reads),
+    }), agentId, []);
+  }
   async execute(runId: string, expectedSnapshot: string, requestId: string, command: ManualCommand, agentId?: NonNullable<Checkpoint['provider_hint']>['type'], images: readonly AgentImage[] = []): Promise<ManualResult> {
-    if (!/^[a-f0-9-]{36}$/.test(requestId)) throw fileFailure('REQUEST_INVALID', 'A request UUID is required', 'project.yaml');
     const inputs = images.map(({ source, alt }) => ({ path: source.path, digest: source.digest, alt }));
     const digest = hash(canonicalJson(agentId ? { agentId, command, ...(inputs.length ? { images: inputs } : {}) } : command));
+    return this.applyCommand(runId, expectedSnapshot, requestId, digest, () => command, agentId, images);
+  }
+  private async applyCommand(runId: string, expectedSnapshot: string, requestId: string, digest: string,
+    build: (snapshot: ProjectSnapshot, task: Task) => ManualCommand,
+    agentId: NonNullable<Checkpoint['provider_hint']>['type'] | undefined, images: readonly AgentImage[]): Promise<ManualResult> {
+    if (!/^[a-f0-9-]{36}$/.test(requestId)) throw fileFailure('REQUEST_INVALID', 'A request UUID is required', 'project.yaml');
     return this.tasks.edit(runId, expectedSnapshot, async (snapshot, run) => {
       const path = `tasks/${run.taskId}/working/ui-operation-${requestId}.json`, existing = snapshot.files.get(path);
       if (existing) { const record = rawObject<{ version: number; digest: string; result: ManualResult }>(snapshot.files, path); if (record.version !== 1 || record.digest !== digest) throw fileFailure('REQUEST_ID_REUSED', 'Request identity has different content', path); return { files: [], result: record.result }; }
       if (await this.integrated(run.registrationId, run.taskId, snapshot)) throw fileFailure('TASK_ALREADY_INTEGRATED', 'Start a new task for further changes', 'project.yaml');
-      const task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`), value = commandFiles(snapshot, task, command, agentId, images);
+      const task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`), value = commandFiles(snapshot, task, build(snapshot, task), agentId, images);
       prepareChanges(snapshot, { expectedSnapshot: snapshot.fingerprint, changes: value.files.map(file => ({ path: file.path, expectedDigest: snapshot.files.get(file.path)?.digest ?? null, content: file.text ?? Buffer.from(file.contentBase64, 'base64') })) });
       return { files: [...value.files, objectFile(path, { version: 1, digest, result: value.result })], result: value.result };
     }, agentId);

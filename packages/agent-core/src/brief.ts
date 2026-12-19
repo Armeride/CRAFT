@@ -6,7 +6,7 @@ import { serializeToolResult } from "./metrics.js";
 
 const budget = 8 * 1024;
 export interface ContextInputs {
-  execution: Pick<AgentExecution, "id" | "source" | "baselineId" | "runId">;
+  execution: Pick<AgentExecution, "id" | "source" | "baselineId" | "runId" | "selection">;
   taskId: string;
   basisCommit: string;
   view: "basis" | "working";
@@ -75,7 +75,10 @@ export function buildBrief(inputs: ContextInputs, args: Record<string, unknown>)
   const base = {
     mode: "brief", taskId, runId: execution.runId, basisCommit, view, snapshotToken,
     baselineId: execution.baselineId, perspective: "author", workingFingerprint: working.fingerprint,
-    selection: null, ...describeBodies(inputs),
+    selection: execution.selection ? {
+      unit: "codePoint", start: execution.selection.start, end: execution.selection.end,
+      draftDigest: execution.selection.draftDigest,
+    } : null, ...describeBodies(inputs),
     nextTools: execution.source ? ["context.read", "entity.get", "references.reverse", "context.build"] : ["context.read", "knowledge.search", "entity.getMany", "context.build"],
   };
   const extensions = Object.entries(working.project.extensions);

@@ -123,6 +123,15 @@ export async function registerAgentRoutes(
             skillKeys: { type: 'array', maxItems: 5, uniqueItems: true, items: text(100) },
             externalProfileId: text(48),
             perspective: { type: 'object', maxProperties: 3 },
+            selection: {
+              type: "object", additionalProperties: false,
+              required: ["entityId", "revisionId", "draftDigest", "start", "end"],
+              properties: {
+                entityId: text(256), revisionId: text(256),
+                draftDigest: { type: "string", pattern: "^[a-f0-9]{64}$" },
+                start: { type: "integer", minimum: 0 }, end: { type: "integer", minimum: 1 },
+              },
+            },
           },
         },
       },

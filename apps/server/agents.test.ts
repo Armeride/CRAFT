@@ -53,6 +53,67 @@ function largePng(): Buffer {
 }
 
 describe("internal MCP and browser agent boundary", () => {
+  it("binds selection at HTTP start and exposes only the edit form of changes.propose", async () => {
+    const fixture = await indexFixture();
+    fixtures.push(fixture);
+    const registration = await registerLocal(fixture.app, fixture.root);
+    const tasks = new TaskService(fixture.app);
+    const run = await tasks.start(registration.id, { goal: "선택 구간" });
+    const source = { entityId: "ent_overview", revisionId: "rev_overview_a" };
+    const text = "🌊민서의 초안";
+    const selection = { ...source, start: 1, end: 3, draftDigest: hash(text) };
+    await tasks.saveDraft(run.runId, "ui-context.json", JSON.stringify({ version: 1, source }), null);
+    await tasks.saveDraft(run.runId, "ui-draft.md", text, null);
+    const port = await freePort();
+    const channel: { active?: AdapterContext } = {};
+    const app = await createWebApp({
+      appData: fixture.app, port,
+      agentAdapters: { fake: { async execute(value) {
+        channel.active = value;
+        await pause(120000, value.signal);
+      } } },
+    });
+    apps.push(app);
+    await app.listen({ port, host: "127.0.0.1" });
+    const host = "127.0.0.1:" + String(port);
+    const session = await app.inject({ url: "/api/session", headers: { host } });
+    const cookie = session.cookies.at(0);
+    if (!cookie) throw Error("Session cookie missing");
+    const headers = { host, cookie: cookie.name + "=" + cookie.value, "x-craft-csrf": session.json<{ csrf: string }>().csrf };
+    const started = await app.inject({
+      method: "POST", url: `/api/runs/${run.runId}/agents`, headers,
+      payload: { requestId: randomUUID(), provider: "fake", prompt: "이름 수정", selection },
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    const record = started.json<AgentExecution>();
+    expect(record.selection).toMatchObject(selection);
+    if (!channel.active) throw Error("Adapter missing");
+    const bearer = { host, authorization: "Bearer " + channel.active.mcp.token };
+    const rpc = (method: string, params: Record<string, unknown>) => app.inject({
+      method: "POST", url: "/mcp/" + record.id, headers: bearer, payload: { jsonrpc: "2.0", id: 1, method, params },
+    });
+    const list = (await rpc("tools/list", {})).json<{ result: { tools: { name: string; inputSchema: unknown }[] } }>();
+    expect(list.result.tools.map(tool => tool.name)).not.toContain("changes.proposeBatch");
+    const schema = list.result.tools.find(tool => tool.name === "changes.propose")?.inputSchema;
+    expect(schema).toHaveProperty("properties.edits");
+    expect(schema).not.toHaveProperty("properties.body");
+    const expectedSnapshot = (await tasks.project(run.runId)).fingerprint;
+    const full = await rpc("tools/call", { name: "changes.propose",
+      arguments: { requestId: randomUUID(), expectedSnapshot, title: "title", body: "overwrite" } });
+    expect(full.body).toContain("REQUEST_INVALID");
+    const read = await rpc("tools/call", { name: "context.read", arguments: {
+      target: "draft", range: { start: 1, end: 3 }, expectedSnapshot,
+    } });
+    expect(read.body).toContain(hash("민서"));
+    const result = await rpc("tools/call", { name: "changes.propose", arguments: {
+      requestId: randomUUID(), expectedSnapshot, draftDigest: selection.draftDigest,
+      edits: [{ start: 1, end: 3, digest: hash("민서"), replacement: "연우" }],
+    } });
+    expect(result.body).toContain("proposalId");
+    expect((await tasks.project(run.runId)).files.get(`tasks/${run.taskId}/working/ui-draft.md`)?.text).toBe("🌊연우의 초안");
+    await app.inject({ method: "POST", url: `/api/agent-executions/${record.id}/cancel`, headers, payload: {} });
+  }, 180000);
+
   it("binds client calls, preserves a typed character with its references and image, and revokes credentials on cancellation", async () => {
     const fixture = await indexFixture();
     fixtures.push(fixture);

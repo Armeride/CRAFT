@@ -1,3 +1,4 @@
+import type { BoundSelection } from "../../tasks/src/section-contracts.js";
 export type ProviderId = "codex" | "claude" | "fake";
 export type AgentState =
   | "starting"
@@ -110,6 +111,7 @@ export interface AgentExecution {
   source: { entityId: string; revisionId: string } | null;
   baselineId: string;
   perspective?: Perspective;
+  selection?: BoundSelection;
   checkpointId?: string;
   providerSession?: string;
   code?: string;
@@ -121,6 +123,7 @@ export interface AgentExecution {
 export interface AdapterContext {
   cwd: string;
   profile?: 'pov';
+  selection?: Pick<BoundSelection, "start" | "end" | "draftDigest">;
   prompt: string;
   userPrompt: string;
   model?: string;

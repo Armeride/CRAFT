@@ -2,7 +2,7 @@
 
 [현재 구현 상태](../IMPLEMENTATION_STATUS.md) · [개발 시작](../START_HERE.md) · [CRAFT 에이전트 개선 계획](../AGENT_ROADMAP.md)
 
-다음 작업은 [015C 구간 수정 제안](015c-section-edits.md)이다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
+다음 작업은 [015D 근거 선별과 출처 기록](015d-evidence-selection.md)이다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
 
 | 작업 | 범위 |
 |---|---|
@@ -18,5 +18,6 @@
 | [014](014-agent-batches.md) | MCP 일괄 조회·초안 제안과 재시도 |
 | [015A](015a-brief-context.md) | 선택형 첫 응답 축약·전송량 계측과 합성 장문 비교 |
 | [015B](015b-section-reads.md) | 작가 모드 구간 색인·검색·읽기와 구간별 열람 기록 |
+| [015C](015c-section-edits.md) | 작가 실행의 허용 범위와 열람 근거를 확인하는 구간 수정 제안 |
 
 새 작업은 번호와 주제를 파일명에 넣고 요청·범위·결정·인수 기준·실행 결과·남은 한계를 기록한다. 작업 기록의 날짜별 계획보다 [구현 상태](../IMPLEMENTATION_STATUS.md)와 최신 개선 계획을 우선한다.

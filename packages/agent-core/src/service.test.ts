@@ -1,3 +1,4 @@
+import { hash } from "../../project-fs/src/files.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { writeFile, readFile } from "node:fs/promises";
@@ -58,6 +59,86 @@ async function until(
 }
 
 describe("bound agent execution and preservation", () => {
+  it("applies selected edits once, refuses wider writes and preserves the user's draft on fork", async () => {
+    const f = await setup({ execute: context => pause(180000, context.signal) });
+    const source = { entityId: "ent_overview", revisionId: "rev_overview_a" };
+    const prefix = "직접 수정 🌊\r\n";
+    const draft = prefix + "첫째\r\n둘째\r\n고정";
+    const start = Array.from(prefix).length;
+    const selection = { ...source, start, end: start + 6, draftDigest: hash(draft) };
+    const runId = f.run.runId;
+    await f.tasks.saveDraft(runId, "ui-draft.md", draft, hash("Preserved original draft"));
+    const begin = () => f.service.start(runId, {
+      requestId: randomUUID(), provider: "fake", prompt: "선택 구간 수정", selection,
+    }, "http://127.0.0.1:4173");
+    await expect(begin()).rejects.toThrow("EDIT_SCOPE_FORBIDDEN");
+    await f.tasks.saveDraft(runId, "ui-context.json", JSON.stringify({ version: 1, source }), null);
+    const started = await begin();
+    const tool = (name: string, args: Record<string, unknown>) => f.service.callTool(started.id, name, args);
+    const before = await f.tasks.project(runId);
+    const expectedSnapshot = before.fingerprint;
+    const first = { start, end: start + 2, digest: hash("첫째"), replacement: "첫 번째" };
+    const second = { start: start + 4, end: start + 6, digest: hash("둘째"), replacement: "두 번째" };
+    const request = { requestId: randomUUID(), expectedSnapshot, draftDigest: hash(draft), edits: [second, first] };
+    const propose = (args: Record<string, unknown>) => tool("changes.propose", args);
+    await expect(tool("context.build", { mode: "brief" })).resolves.toMatchObject({
+      selection: { start, end: selection.end, unit: "codePoint", draftDigest: hash(draft) },
+    });
+    await expect(propose({ ...request, body: "우회" })).rejects.toThrow("REQUEST_INVALID");
+    await expect(tool("changes.proposeBatch", { items: [] })).rejects.toThrow("REQUEST_INVALID");
+    await expect(propose(request)).rejects.toThrow("EDIT_READ_REQUIRED");
+    const read = (from: number, end: number) => tool("context.read", {
+      target: "draft", range: { start: from, end }, expectedSnapshot,
+    });
+    await expect(read(0, 2)).resolves.toMatchObject({ rangeDigest: hash("직접") });
+    await expect(propose({ ...request, edits: [{ ...first, start: 0, end: 2, digest: hash("직접") }] }))
+      .rejects.toThrow("EDIT_SCOPE_FORBIDDEN");
+    await expect(read(first.start, first.end)).resolves.toMatchObject({ rangeDigest: first.digest });
+    await expect(read(second.start, second.end)).resolves.toMatchObject({ rangeDigest: second.digest });
+    await expect(propose({ ...request, expectedSnapshot: "0".repeat(64) })).rejects.toThrow("BASE_CHANGED");
+    expect((await f.tasks.project(runId)).fingerprint).toBe(expectedSnapshot);
+    const saved = await propose(request);
+    const after = await f.tasks.project(runId);
+    await expect(propose(request)).resolves.toEqual(saved);
+    await expect(propose({ ...request, edits: [first] })).rejects.toThrow("REQUEST_ID_REUSED");
+    expect((await f.tasks.project(runId)).fingerprint).toBe(after.fingerprint);
+    await f.service.cancel(started.id);
+    await f.service.wait(started.id);
+    expect((await f.service.get(started.id)).state).toBe("cancelled");
+    const next = await f.service.fork(started.id);
+    const snapshot = await f.tasks.project(next.runId);
+    const expected = prefix + "첫 번째\r\n두 번째\r\n고정";
+    const path = "tasks/" + f.run.taskId + "/working/ui-draft.md";
+    expect(snapshot.files.get(path)?.digest).toBe(hash(expected));
+    expect(snapshot.baselines.get("baseline_main")?.value).toEqual(before.baselines.get("baseline_main")?.value);
+    const previous = before.entities.get(source.entityId)?.revisions;
+    const revisions = snapshot.entities.get(source.entityId)?.revisions;
+    expect(revisions?.get(source.revisionId)?.body).toBe(previous?.get(source.revisionId)?.body);
+    const added = [...(revisions?.values() ?? [])].filter(item => !previous?.has(item.meta.revision_id));
+    expect(added).toMatchObject([{ body: expected, meta: { parents: [source.revisionId], status: "draft" } }]);
+    expect((await new ManualService(f.app).inspect(next.runId)).proposals).toHaveLength(1);
+  }, 240000);
+
+  it("uses the local fixture prompt only inside a selected range and never carries edit permission to another start", async () => {
+    const f = await setup();
+    const source = { entityId: "ent_overview", revisionId: "rev_overview_a" };
+    const runId = f.run.runId;
+    await f.tasks.saveDraft(runId, "ui-context.json", JSON.stringify({ version: 1, source }), null);
+    const selection = { ...source, start: 10, end: 18, draftDigest: hash("Preserved original draft") };
+    const started = await f.service.start(runId, {
+      provider: "fake", requestId: randomUUID(), prompt: "edited", selection,
+    }, "http://127.0.0.1:4173");
+    await f.service.wait(started.id);
+    const record = await f.service.get(started.id);
+    expect(record.state, record.diagnostic).toBe("completed");
+    const snapshot = await f.tasks.project(runId);
+    const path = "tasks/" + f.run.taskId + "/working/ui-draft.md";
+    expect(snapshot.files.get(path)?.text).toBe("Preserved edited draft");
+    await expect(f.service.start(runId, {
+      provider: "fake", requestId: randomUUID(), prompt: "again", selection,
+    }, "http://127.0.0.1:4173")).rejects.toThrow("BASE_CHANGED");
+  }, 180000);
+
   it("keeps batch alternatives bound to the same source and inherits its metadata", async () => {
     const f = await setup({ execute: context => pause(120000, context.signal) });
     const source = { entityId: "ent_overview", revisionId: "rev_overview_a" };

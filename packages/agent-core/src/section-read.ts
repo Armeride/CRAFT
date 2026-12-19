@@ -1,6 +1,7 @@
 import { canonicalJson } from "../../domain/src/canonical.js";
 import { type SectionIndex, pointCount } from "../../indexer/src/sections.js";
 import { fileFailure, hash } from "../../project-fs/src/files.js";
+import type { DraftRead } from "../../tasks/src/section-contracts.js";
 import type { ContextInputs } from "./brief.js";
 import { serializeToolResult } from "./metrics.js";
 
@@ -85,20 +86,33 @@ function resolvePage(inputs: ContextInputs, args: SectionRequest) {
   return { doc: Number(doc), offset: Number(offset), request, cursorAt, base };
 }
 
-export function readSections(inputs: ContextInputs, index: SectionIndex, args: SectionRequest) {
-  const { doc, offset, request, cursorAt, base } = resolvePage(inputs, args);
-  const found = candidates(inputs, index, request, doc, offset);
+// Only one complete, explicit, unfiltered draft read proves what the proposed edit replaces.
+function completeDraftRange(inputs: ContextInputs, args: SectionRequest, text: string): DraftRead | undefined {
+  if (args.target !== "draft" || !args.range || args.terms || args.anchor || args.cursor) return;
+  const file = documentFile(inputs, "draft");
+  return { ...args.range, digest: hash(text), bodyDigest: file.digest, workingFingerprint: inputs.working.fingerprint };
+}
+
+function pageCandidates(found: ReturnType<typeof candidates>) {
   const items = [];
   for (const item of found) {
     items.push(item);
     if (items.length > limit) break;
   }
 
+  return items;
+}
+
+export function readSections(inputs: ContextInputs, index: SectionIndex, args: SectionRequest) {
+  const { doc, offset, request, cursorAt, base } = resolvePage(inputs, args);
+  const items = pageCandidates(candidates(inputs, index, request, doc, offset));
   for (let count = Math.min(limit, items.length); count >= 0; count--) {
     if (count === 0 && items.length) break;
     const next = items[count];
     const page = items.slice(0, count);
+    const draftRange = next ? undefined : completeDraftRange(inputs, args, page.map(item => item.data.text).join(""));
     const result = {
+      ...(draftRange ? { rangeDigest: draftRange.digest } : {}),
       ...base, sections: page.map(item => item.data),
       ...(next ? { omitted: {
         reason: count === limit ? "section_limit" : "byte_budget",
@@ -106,7 +120,7 @@ export function readSections(inputs: ContextInputs, index: SectionIndex, args: S
       } } : {}),
     };
     if (Buffer.byteLength(serializeToolResult(result)) <= budget)
-      return { result, evidence: page.map(item => item.evidence) };
+      return { result, evidence: page.map(item => item.evidence), draftRange };
   }
   throw fail("CONTEXT_LIMIT");
 }

@@ -2,6 +2,8 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { ProjectIndex } from "../../indexer/src/service.js";
+import type { DraftRead, EditRequest } from "../../tasks/src/section-contracts.js";
+import type { ManualResult } from "../../tasks/src/manual-contracts.js";
 import { ManualService } from "../../tasks/src/manual.js";
 import { TaskService } from "../../tasks/src/service.js";
 import { rawObject } from "../../project-fs/src/content.js";
@@ -200,12 +202,31 @@ export const knowledgeTools = [
   },
 }));
 
+const editSchema = schema({
+  requestId: { type: "string", pattern: "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$" },
+  expectedSnapshot: proposalIdentity.expectedSnapshot, draftDigest: proposalIdentity.expectedSnapshot,
+  edits: {
+    type: "array", minItems: 1, maxItems: 12,
+    items: schema({
+      start: sectionOffset, end: sectionOffset, digest: proposalIdentity.expectedSnapshot,
+      replacement: { type: "string", maxLength: 300000 },
+    }, ["start", "end", "digest", "replacement"]),
+  },
+}, ["requestId", "expectedSnapshot", "draftDigest", "edits"]);
+
+const selectedTools = knowledgeTools.filter(tool => tool.name !== "changes.proposeBatch")
+  .map(tool => tool.name === "changes.propose" ? {
+    ...tool, inputSchema: editSchema,
+    description: "Propose one unselected draft with 1–12 replacements inside the user selection. Copy each [start,end) and rangeDigest (as digest) from a complete unfiltered context.read draft range. Supply the same workingFingerprint as expectedSnapshot. Reuse the UUID only for identical retries.",
+  } : tool);
+
 export const povKnowledgeTools = knowledgeTools.filter(tool => ['knowledge.search', 'entity.get', 'references.reverse', 'context.build'].includes(tool.name))
   .map(tool => tool.name === "context.build"
     ? { ...tool, description: "Read disclosed context from the bound perspective.", inputSchema: schema({ view }) }
     : tool);
 
 const validator = new Ajv2020({ strict: false, validateFormats: false });
+const validEdits = validator.compile<EditRequest>(editSchema);
 const validSection = validator.compile<SectionRequest>(sectionSchema);
 const validBatch = validator.compile<BatchRequest>(batchSchema);
 const validProposalImages = validator.compile<{ sourcePath: string; alt: string }[]>(proposalImages);
@@ -218,6 +239,7 @@ const validators = new Map(
 
 export interface KnowledgeReceipt {
   sections?: ReadEvidence[];
+  draftRange?: DraftRead;
   tool: string;
   view: "basis" | "working";
   snapshotToken: string;
@@ -360,7 +382,8 @@ export class RunKnowledge {
   }
 
   listTools() {
-    return this.execution.perspective ? povKnowledgeTools : knowledgeTools;
+    if (this.execution.perspective) return povKnowledgeTools;
+    return this.execution.selection ? selectedTools : knowledgeTools;
   }
 
   async projectedContext() {
@@ -387,9 +410,10 @@ export class RunKnowledge {
   }
 
   private contextualResult(operation: "context-brief" | "context-read", inputs: ContextInputs, args: Record<string, unknown>) {
-    if (operation === "context-brief") return { result: buildBrief(inputs, args), evidence: undefined };
+    if (operation === "context-brief") return { result: buildBrief(inputs, args), receipt: {} };
     if (!validSection(args)) throw fileFailure("REQUEST_INVALID", "Invalid section query", "project.yaml");
-    return readSections(inputs, this.sectionIndex, args);
+    const { result, evidence, draftRange } = readSections(inputs, this.sectionIndex, args);
+    return { result, receipt: { sections: evidence, ...(draftRange ? { draftRange } : {}) } };
   }
 
   private async readWithEvidence(
@@ -420,7 +444,7 @@ export class RunKnowledge {
         "Context inputs changed",
         "project.yaml",
       );
-    let sections: ReadEvidence[] | undefined;
+    let details: Pick<KnowledgeReceipt, "sections" | "draftRange"> = {};
     if (operation === "context-brief" || operation === "context-read") {
       const inputs = {
         execution: this.execution, taskId: run.taskId, basisCommit: run.basisCommit,
@@ -429,11 +453,11 @@ export class RunKnowledge {
       };
       const page = this.contextualResult(operation, inputs, args);
       result.data = page.result;
-      sections = page.evidence;
+      details = page.receipt;
     }
     const receipt: KnowledgeReceipt = {
       tool: operation,
-      ...(sections ? { sections } : {}),
+      ...details,
       view: selectedView,
       snapshotToken: result.snapshotToken,
       sourceFingerprint: result.sourceFingerprint,
@@ -564,6 +588,29 @@ export class RunKnowledge {
     };
   }
 
+  private async trackProposal(result: ManualResult, requestId: string) {
+    const { entityId, revisionId, proposalId } = result;
+    if (!entityId || !revisionId || !proposalId) throw fileFailure("AGENT_RESULT_INVALID", "Missing draft identity", "project.yaml");
+    const { run } = await this.tasks.run(this.execution.runId);
+    const root = "entities/" + entityId;
+    await this.track([
+      root + "/entity.yaml", root + "/revisions/" + revisionId + "/meta.yaml",
+      root + "/revisions/" + revisionId + "/content.md",
+      "tasks/" + run.taskId + "/proposals/" + proposalId + ".yaml",
+      "tasks/" + run.taskId + "/working/ui-operation-" + requestId + ".json",
+      ...(result.imagePaths ?? []),
+    ]);
+    return result;
+  }
+
+  private async proposeEdits(input: Record<string, unknown>) {
+    const { selection, runId, provider } = this.execution;
+    if (!selection || !validEdits(input)) throw fileFailure("REQUEST_INVALID", "Expected selected draft edits", "project.yaml");
+    const reads = this.receipts.flatMap(receipt => receipt.draftRange ?? []);
+    const result = await new ManualService(this.appData).executeSectionEdits(runId, input, selection, reads, provider);
+    return this.trackProposal(result, input.requestId);
+  }
+
   private async invoke(
     name: string,
     input: Record<string, unknown>,
@@ -572,6 +619,10 @@ export class RunKnowledge {
     await this.assertManaged();
     if (this.external && (name === 'external.call' || name === 'external.status')) {
       return this.external.call(name, input, () => this.track([]));
+    }
+    if (this.execution.selection && (name === "changes.propose" || name === "changes.proposeBatch")) {
+      if (name === "changes.proposeBatch") throw fileFailure("EDIT_SCOPE_FORBIDDEN", "Only selected edits are allowed", "project.yaml");
+      return this.proposeEdits(input);
     }
     if (name === "changes.proposeBatch") return this.proposeBatch(input);
     const valid = validators.get(name);
@@ -673,24 +724,17 @@ export class RunKnowledge {
             tags: (input["tags"] ?? parent?.tags ?? []) as string[],
           },
         };
+        const requestId = input["requestId"];
+        if (typeof requestId !== "string") throw fileFailure("REQUEST_INVALID", "Missing request identity", "project.yaml");
         const result = await new ManualService(this.appData).executeAgent(
           this.execution.runId,
           input["expectedSnapshot"] as string,
-          input["requestId"] as string,
+          requestId,
           command,
           this.execution.provider,
           attachments,
         );
-        const { run } = await this.tasks.run(this.execution.runId);
-        await this.track([
-          `entities/${result.entityId}/entity.yaml`,
-          `entities/${result.entityId}/revisions/${result.revisionId}/meta.yaml`,
-          `entities/${result.entityId}/revisions/${result.revisionId}/content.md`,
-          `tasks/${run.taskId}/proposals/${result.proposalId}.yaml`,
-          `tasks/${run.taskId}/working/ui-operation-${input["requestId"]}.json`,
-          ...(result.imagePaths ?? []),
-        ]);
-        return result;
+        return this.trackProposal(result, requestId);
       }
       default:
         throw fileFailure(

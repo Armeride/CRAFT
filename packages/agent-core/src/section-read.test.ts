@@ -120,3 +120,24 @@ it("paginates by rows and escaped bytes, preserves every character and binds cur
   expect(chunks.join("")).toBe(text);
   expect(() => readSections({ ...inputs, taskId: "한".repeat(12000) }, index, { target: source })).toThrow("CONTEXT_LIMIT");
 });
+
+it("issues a draft range digest only when the whole unfiltered range fits on one page", async () => {
+  const text = "한 줄\r\n".repeat(14);
+  const inputs = await prepare(text);
+  const index = new SectionIndex();
+  const range = { start: 0, end: text.length };
+  const read = (args: SectionRequest) => readSections(inputs, index, args);
+  const first = read({ target: "draft", range });
+  expect(first.result).not.toHaveProperty("rangeDigest");
+  expect(first.draftRange).toBeUndefined();
+  const next = first.result.omitted?.next.arguments;
+  if (!next) throw Error("Expected a cursor");
+  expect(read(next).draftRange).toBeUndefined();
+  const short = { start: 0, end: 10 };
+  expect(read({ target: "draft", range: short, terms: ["한"] }).draftRange).toBeUndefined();
+  expect(read({ target: "source", range: short }).draftRange).toBeUndefined();
+  const complete = read({ target: "draft", range: short });
+  expect(complete.result.rangeDigest).toBe(hash(text.slice(0, 10)));
+  expect(complete.draftRange).toEqual({ ...short, digest: complete.result.rangeDigest,
+    bodyDigest: hash(text), workingFingerprint: inputs.working.fingerprint });
+});

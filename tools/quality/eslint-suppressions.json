@@ -862,9 +862,6 @@
     }
   },
   "packages/agent-core/src/knowledge.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     },
@@ -873,9 +870,6 @@
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
