@@ -8,7 +8,7 @@
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
 - 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
 - [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
-- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~015C의 검증 범위를 확인한다. 015D 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~015D의 검증 범위를 확인한다. 015E 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
 
 ### 주요 절 바로가기
 
@@ -749,6 +749,8 @@ v1 시간 모델은 작품 내 명시적 정렬 키 `world_tick`(정수)와 `eve
 context manifest에는 요소 ID/리비전/anchor, 본문 지문, baseline Git snapshot, 검색 조건, 문맥 구성기 버전, 선택한 스킬 버전을 포함한다. 동적 상태를 사용하면 시점·actor·가정/사건 입력·상태 평가 정책 버전과 digest도 고정한다. 가정 결과는 그 가정과 함께 표시하며 confirmed 세계 사실로 섞지 않는다. 출력은 본문과 manifest를 분리한다. 대규모 원고 전체를 매번 주입하지 않는다.
 
 [현재 문맥 조회](../packages/agent-core/src/knowledge.ts)는 작가 모드에서 기본으로 원본 또는 목록과 작업 초안을 함께 반환한다. [015A](tasks/015a-brief-context.md)의 선택형 `brief`는 고정 원본과 현재 초안의 상태를 MCP 결과당 8 KiB 이내로 제공한다. 요약을 받은 사실로 본문 열람을 기록하지 않는다. [015B](tasks/015b-section-reads.md)의 `context.read`는 반환한 구간과 지문만 열람 근거로 남긴다. 선택한 근거를 읽었다는 사실만으로 수정 범위나 사용자 승인 범위가 늘어나지 않는다.
+
+[015D](tasks/015d-evidence-selection.md)의 `knowledge.search`에 `evidence`를 지정하면 장면 시점, 고정 원문 또는 게임 규칙의 적용 범위에 맞춰 필수 근거와 일반 관련 자료를 나눈다. [ADR-020](adr/020-evidence-selection.md)에 따라 고정 대상·구간·지문·이유와 누락을 열람 기록과 분리한다. 인물·독자 관점에서는 실행에서 허용한 공개 표현에만 위치와 지문을 부여한다.
 
 ### 9.3 재개 계약
 

@@ -79,7 +79,7 @@ export function buildBrief(inputs: ContextInputs, args: Record<string, unknown>)
       unit: "codePoint", start: execution.selection.start, end: execution.selection.end,
       draftDigest: execution.selection.draftDigest,
     } : null, ...describeBodies(inputs),
-    nextTools: execution.source ? ["context.read", "entity.get", "references.reverse", "context.build"] : ["context.read", "knowledge.search", "entity.getMany", "context.build"],
+    nextTools: execution.source ? ["context.read", "knowledge.search", "entity.get", "references.reverse", "context.build"] : ["context.read", "knowledge.search", "entity.getMany", "context.build"],
   };
   const extensions = Object.entries(working.project.extensions);
   const counts = execution.source ? [] : Object.entries(kindCounts(files, execution.baselineId));

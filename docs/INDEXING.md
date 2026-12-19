@@ -32,6 +32,12 @@ baseline/scope를 명시할 수 있다. selected/search/reverse/state/state-inpu
 
 보관 비용은 문자열 길이와 줄 수로 추정한다. 예산을 넘으면 캐시를 비우고, 단일 문서가 예산보다 크면 행을 순차 처리한다. 검색은 선택한 본문을 순서대로 확인한다. 검색 결과 수에 비례하는 속도를 보장하지 않는다. 재생성 시 행 번호·코드 포인트 위치·구간 지문으로 동일 구간을 확인한다.
 
+## 작업별 근거 선별
+
+[015D](tasks/015d-evidence-selection.md)의 내부 조회 `context-select`는 worker의 같은 트랜잭션에서 baseline 분석과 문서 위치를 대조한다. [선별 코드](../packages/indexer/src/evidence.ts)는 작가의 경우 적용 가능한 리비전 집합에서 후보를 찾는다. 독자·인물의 경우 [공개 문서](../packages/indexer/src/perspective.ts)를 만든 뒤 해당 문서만 검색한다. 이 연산은 일반 HTTP 색인 조회나 CLI에 공개하지 않는다.
+
+작가용 선별은 원문과 적용 가능한 자료를 순회한다. 검색 순위에서 누락된 항목은 응답에 건수를 표시한다. 실제 열람은 구간을 다시 요청해 확인한다. 선별 과정의 본문 스캔은 작업 열람 내역에 포함하지 않는다.
+
 ## generation과 실패
 
 메인 서비스가 worktree lease 아래 파일 바이트와 Git 기준을 고정해 비동기로 읽는다. 파싱·도메인 분석·동기 SQLite는 별도 Node worker에서 실행한다. worker는 메모리에 후보를 준비하고 불변성/확장/그래프를 검증한다. 메인이 게시 직전에 원본을 다시 확인한 뒤 SQLite transaction으로 generation 전체를 게시한다. 게시 후에도 원본을 확인한다. [better-sqlite3 transaction 계약](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md)에 맞춰 SQL transaction 내부에 await를 두지 않는다.

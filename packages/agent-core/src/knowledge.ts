@@ -1,3 +1,4 @@
+import type { EvidenceSelection } from "../../indexer/src/evidence.js";
 import { appendFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -98,6 +99,27 @@ const sectionSchema = schema({
   cursor: { type: "string", pattern: "^[0-9]{1,9}\\.[0-9]{1,9}\\.[a-f0-9]{64}$" },
 }, ["target"]);
 
+const evidenceSchema = {
+  oneOf: [
+    schema({ kind: { enum: ["sourcebook", "game"] },
+      target: schema({ entityId: identifier, revisionId: identifier }, ["entityId", "revisionId"]),
+    }, ["kind", "target"]),
+    schema({ kind: { const: "scene" }, story: schema({
+      sequenceId: identifier, sceneId: identifier, characterId: identifier,
+      boundary: { enum: ["before", "after"] }, mode: { enum: ["confirmed", "working"] },
+      worldTick: { type: "integer" }, eventOrder: { type: "integer", minimum: 0 },
+    }, ["sequenceId", "sceneId", "boundary"]) }, ["kind", "story"]),
+  ],
+};
+const searchSchema = (restricted: boolean) => ({
+  ...schema({
+    text: boundedText(256), view, limit: { type: "integer", minimum: 1, maximum: 50 },
+    evidence: restricted ? schema({ kind: { const: "scene" } }, ["kind"]) : evidenceSchema,
+    ...(restricted ? {} : { scope: schema({ continuity: boundedText(256), platform: boundedText(256), mode: boundedText(256) }) }),
+  }, ["text"]),
+  not: { required: ["evidence", "limit"] },
+});
+
 export const knowledgeTools = [
   {
     name: "context.read",
@@ -117,16 +139,8 @@ export const knowledgeTools = [
   },
   {
     name: "knowledge.search",
-    description:
-      "Search the bound task knowledge. Results include exact revision and snapshot provenance.",
-    inputSchema: schema(
-      {
-        text: boundedText(256),
-        limit: { type: "integer", minimum: 1, maximum: 50 },
-        view,
-      },
-      ["text"],
-    ),
+    description: "Search the bound task. For ranked evidence supply a selected sourcebook or game revision, or a scene boundary. Omit limit. Inspect omitted, then read required ranges via context.read before use.",
+    inputSchema: searchSchema(false),
   },
   {
     name: "entity.get",
@@ -221,11 +235,23 @@ const selectedTools = knowledgeTools.filter(tool => tool.name !== "changes.propo
   } : tool);
 
 export const povKnowledgeTools = knowledgeTools.filter(tool => ['knowledge.search', 'entity.get', 'references.reverse', 'context.build'].includes(tool.name))
-  .map(tool => tool.name === "context.build"
-    ? { ...tool, description: "Read disclosed context from the bound perspective.", inputSchema: schema({ view }) }
-    : tool);
+  .map(tool => {
+    if (tool.name === "knowledge.search") return { ...tool,
+      description: "Search disclosed text. With evidence:{kind:'scene'}, omit limit and use entity.get to read the returned public targets.",
+      inputSchema: searchSchema(true) };
+    if (tool.name === "context.build") return { ...tool, description: "Read disclosed context from the bound perspective.", inputSchema: schema({ view }) };
+    return tool;
+  });
 
 const validator = new Ajv2020({ strict: false, validateFormats: false });
+interface SearchInput {
+  text: string;
+  limit?: number;
+  scope?: QueryScope;
+  evidence?: Record<string, unknown>;
+}
+const validSearch = validator.compile<SearchInput>(searchSchema(false));
+const validProjectedSearch = validator.compile<SearchInput>(searchSchema(true));
 const validEdits = validator.compile<EditRequest>(editSchema);
 const validSection = validator.compile<SectionRequest>(sectionSchema);
 const validBatch = validator.compile<BatchRequest>(batchSchema);
@@ -238,6 +264,7 @@ const validators = new Map(
 );
 
 export interface KnowledgeReceipt {
+  selection?: EvidenceSelection;
   sections?: ReadEvidence[];
   draftRange?: DraftRead;
   tool: string;
@@ -423,7 +450,7 @@ export class RunKnowledge {
     scope?: QueryScope,
   ) {
     const index = await this.boundIndex(selectedView);
-    const { envelope: result, snapshot: files, headCommit } = await index.queryForReceipt(operation, args, {
+    const { envelope: result, snapshot: files, headCommit, selection } = await index.queryForReceipt(operation, args, {
       scopeToken: index.scopeToken,
       baselineId: this.execution.baselineId,
       ...(scope ? { scope } : {}),
@@ -457,6 +484,7 @@ export class RunKnowledge {
     }
     const receipt: KnowledgeReceipt = {
       tool: operation,
+      ...(selection ? { selection } : {}),
       ...details,
       view: selectedView,
       snapshotToken: result.snapshotToken,
@@ -611,6 +639,20 @@ export class RunKnowledge {
     return this.trackProposal(result, input.requestId);
   }
 
+  private readView(input: Record<string, unknown>) {
+    if (this.execution.perspective && input["view"] === "working") throw new Error("CONTEXT_FORBIDDEN");
+    return this.execution.perspective || input["view"] === "basis" ? "basis" : "working";
+  }
+
+  private search(input: Record<string, unknown>) {
+    const valid = this.execution.perspective ? validProjectedSearch : validSearch;
+    if (!valid(input)) throw fileFailure("REQUEST_INVALID", "Invalid search", "project.yaml");
+    const selectedView = this.readView(input);
+    const { text, evidence, scope } = input;
+    if (evidence) return this.query("context-select", { text, ...evidence }, selectedView, scope);
+    return this.query("search", { text, limit: input.limit ?? 20 }, selectedView, scope);
+  }
+
   private async invoke(
     name: string,
     input: Record<string, unknown>,
@@ -625,6 +667,7 @@ export class RunKnowledge {
       return this.proposeEdits(input);
     }
     if (name === "changes.proposeBatch") return this.proposeBatch(input);
+    if (name === "knowledge.search") return this.search(input);
     const valid = validators.get(name);
     if (!valid || !valid(input))
       throw fileFailure(
@@ -632,15 +675,8 @@ export class RunKnowledge {
         "Unsupported knowledge tool arguments",
         "project.yaml",
       );
-    if (this.execution.perspective && input['view'] === 'working') throw new Error('CONTEXT_FORBIDDEN');
-    const selectedView = this.execution.perspective || input["view"] === "basis" ? "basis" : "working";
+    const selectedView = this.readView(input);
     switch (name) {
-      case "knowledge.search":
-        return this.query(
-          "search",
-          { text: input["text"], limit: input["limit"] ?? 20 },
-          selectedView,
-        );
       case "entity.getMany":
         return this.query("exact-many", { targets: input["targets"] }, selectedView);
       case "entity.get":

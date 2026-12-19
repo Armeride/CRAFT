@@ -14,6 +14,7 @@ import { parseProject } from '../../project-fs/src/project.js';
 import { stateOptions, stateEvaluation, stateComparison } from '../../project-fs/src/state-query.js';
 import { readPerspective, readStoryQuery, storyContext, storySequences } from '../../domain/src/story.js';
 import { gameContext } from '../../domain/src/game.js';
+import { selectEvidence } from './evidence.js';
 import { perspectiveQuery, restrictedOperations } from './perspective.js';
 import { stateInputManifest } from '../../project-fs/src/state-input.js';
 import type { JsonValue } from '../../schema/src/generated.js';
@@ -206,7 +207,7 @@ function queryInsideTransaction(payload: { operation: string; args: Record<strin
     const data = perspectiveQuery(snapshot, baselineId, resolveScope(snapshot, baselineId, perspective.scope), analysis, perspective, payload.operation, args);
     return { data, baselineId, baselineFingerprint: snapshot.files.get(baseline.path)!.digest, manifest: active.manifest };
   }
-  if (payload.scope && !['selected', 'search', 'reverse', 'state', 'state-input', 'state-options', 'state-evaluate', 'state-compare', 'story-options', 'story', 'game'].includes(payload.operation)) throw new Error('QUERY_ARGUMENT_INVALID');
+  if (payload.scope && !['selected', 'search', 'reverse', 'state', 'state-input', 'state-options', 'state-evaluate', 'state-compare', 'story-options', 'story', 'game', 'context-select'].includes(payload.operation)) throw new Error('QUERY_ARGUMENT_INVALID');
   const string = (name: string) => { const value = args[name]; if (typeof value !== 'string' || !value || value.length > 256) throw new Error('QUERY_ARGUMENT_INVALID'); return value; };
   const item = (entity: string, revision: string) => {
     const record = exactRevision(snapshot, entity, revision);
@@ -214,6 +215,7 @@ function queryInsideTransaction(payload: { operation: string; args: Record<strin
   };
   let data: unknown;
   switch (payload.operation) {
+    case 'context-select': data = selectEvidence(snapshot, analysis, resolveScope(snapshot, baselineId, payload.scope), args); break;
     // Only the verified snapshot and envelope are needed. Do not build a catalog or transfer bodies.
     case 'context-read':
     case 'context-brief': data = null; break;

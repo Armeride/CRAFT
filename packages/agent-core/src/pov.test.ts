@@ -71,6 +71,16 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
           });
           await expect(context.tool("context.read", { target: "baseline", terms: [secret] })).rejects.toThrow("REQUEST_INVALID");
           await expect(context.tool("context.read", { target: "draft" })).rejects.toThrow("REQUEST_INVALID");
+          const evidence = { kind: "scene" };
+          const chosen = await context.tool("knowledge.search", { text: "왕궁", evidence });
+          expect(chosen).toMatchObject({ data: { required: [{ kind: "disclosure", reasons: ["disclosure"] }] } });
+          expect(JSON.stringify(chosen)).not.toMatch(/UNPUBLISHED|ent_passage|rev_passage|entity_worktree_only|왕궁/);
+          const hidden = await context.tool("knowledge.search", { text: secret, evidence });
+          expect(hidden).toMatchObject({ data: { required: [], related: [], omitted: { missing: [{ reason: "no_match" }] } } });
+          expect(JSON.stringify(hidden)).not.toContain(secret);
+          const overrides = [{ scope: {} }, { evidence: { ...evidence, story: perspective.story } }, { limit: 1 }];
+          await Promise.all(overrides.map(extra =>
+            expect(context.tool("knowledge.search", { text: "왕궁", evidence, ...extra })).rejects.toThrow("REQUEST_INVALID")));
           const search = await context.tool("knowledge.search", { text: secret });
           expect(search).toMatchObject({ data: { hits: [] } });
           expect(search).not.toHaveProperty("snapshot");
