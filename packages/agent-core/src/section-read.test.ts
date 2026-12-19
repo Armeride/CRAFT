@@ -5,6 +5,8 @@ import { textFile } from "../../project-fs/src/content.js";
 import { hash } from "../../project-fs/src/files.js";
 import { loadProject } from "../../project-fs/src/project.js";
 import type { ContextInputs } from "./brief.js";
+import { coveragePage, fullRead } from "./coverage.js";
+import type { ReviewReceipt } from "./review-history.js";
 import { serializeToolResult } from "./metrics.js";
 import { readSections, type SectionRequest } from "./section-read.js";
 
@@ -140,4 +142,66 @@ it("issues a draft range digest only when the whole unfiltered range fits on one
   expect(complete.result.rangeDigest).toBe(hash(text.slice(0, 10)));
   expect(complete.draftRange).toEqual({ ...short, digest: complete.result.rangeDigest,
     bodyDigest: hash(text), workingFingerprint: inputs.working.fingerprint });
+});
+
+function receipt(inputs: ContextInputs): ReviewReceipt {
+  const baseline = inputs.files.baselines.get(inputs.execution.baselineId);
+  const file = baseline && inputs.files.files.get(baseline.path);
+  if (!file) throw new Error("Missing baseline");
+  return { tool: "context-read", view: inputs.view, basisCommit: inputs.basisCommit, baselineFingerprint: file.digest };
+}
+
+it("merges only returned ranges and preserves required gaps through duplicate reads and index changes", async () => {
+  const text = "항🌊구\r\n바람 끝";
+  const inputs = await prepare(text);
+  const read = (start: number, end: number) =>
+    readSections(inputs, new SectionIndex(), { target: "draft", range: { start, end } }).evidence;
+  const ranges = [...read(1, 4), ...read(2, 5), ...read(5, 6), ...read(7, 8)];
+  const base = receipt(inputs);
+  const required = fullRead("draft", hash(text), text);
+  const selected = { ...base, tool: "context-select", selection: {
+    required: [required], omitted: { required: 0, missing: [], moreMissing: 0 },
+  } };
+  const reads = [selected, { ...base, sections: ranges }, { ...base, sections: ranges }];
+  const report = coveragePage(inputs, reads, undefined);
+  expect(report.summary).toMatchObject({ documents: 2, unreadDocuments: 2, required: 1, unreadRequired: 1 });
+  const gaps = [{ start: 0, end: 1 }, { start: 6, end: 7 }, { start: 8, end: 9 }];
+  expect(report).toMatchObject({ rows: [{ read: [] }, { read: [{ start: 1, end: 6 }, { start: 7, end: 8 }],
+    unread: gaps, required: [{ unread: gaps }] }] });
+  const rebuilt = coveragePage({ ...inputs, snapshotToken: "rebuilt" }, reads, undefined);
+  expect(rebuilt.summary.coverageDigest).toBe(report.summary.coverageDigest);
+  expect(coveragePage(inputs, [...reads, { ...base, sections: [required] }], undefined).summary.unreadRequired).toBe(0);
+});
+
+it("ignores mismatched fingerprints, projections, summaries, stale drafts and different views", async () => {
+  const text = "first";
+  const inputs = await prepare(text);
+  const full = fullRead("draft", hash(text), text);
+  const valid = { ...receipt(inputs), sections: [full] };
+  const invalid = [
+    { ...valid, view: "working" as const }, { ...valid, baselineFingerprint: "changed" },
+    { ...valid, perspective: { kind: "reader" } }, { ...valid, tool: "context-brief" },
+    { ...valid, sections: [{ ...full, digest: "invalid" }] },
+  ];
+  expect(coveragePage(inputs, invalid, undefined)).toMatchObject({ rows: [{ read: [] }, { read: [] }] });
+  expect(coveragePage(await prepare("other"), [valid], undefined)).toMatchObject({ rows: [{ read: [] }, { read: [] }] });
+  expect(coveragePage(await prepare(""), [valid], undefined)).toMatchObject({
+    summary: { empty: 1, unreadDocuments: 1 }, rows: [{ read: [] }, { length: 0, read: [], unread: [] }],
+  });
+});
+
+it("counts only delivered rows on truncated pages and invalidates a cursor when the ranges change", async () => {
+  const text = "🌊\n".repeat(1500);
+  const inputs = await prepare(text);
+  const page = readSections(inputs, new SectionIndex(), { target: "draft" });
+  const base = receipt(inputs);
+  const report = coveragePage(inputs, [{ ...base, sections: page.evidence }], undefined);
+  expect(report).toMatchObject({ rows: [{ read: [] }, { read: [{ start: 0, end: 24 }], unread: [{ start: 24, end: 3000 }] }] });
+  const sparse = Array.from({ length: 1500 }, (_, i) => ({
+    target: "draft" as const, start: i * 2, end: i * 2 + 1, bodyDigest: hash(text), digest: hash("🌊"),
+  }));
+  const first = coveragePage(inputs, [{ ...base, sections: sparse }], undefined);
+  const cursor = first.next?.arguments.cursor;
+  expect(cursor).toBeTruthy();
+  expect(() => coveragePage(inputs, [], cursor)).toThrow("BASE_CHANGED");
 });

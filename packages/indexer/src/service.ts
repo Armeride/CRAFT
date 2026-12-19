@@ -1,3 +1,4 @@
+import type { BaselineAnalysis } from '../../domain/src/analysis.js';
 import type { EvidenceSelection } from './evidence.js';
 import { access, mkdir, realpath } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
@@ -192,13 +193,23 @@ export class ProjectIndex {
   /** Internal receipt evidence. Never attach the unprojected snapshot to a query envelope. */
   async queryForReceipt(operation: import('./types.js').QueryOperation, args: Record<string, unknown>, options: QueryOptions) {
     if (!this.scope.runId || options.allowStale) throw new IndexError('CONTEXT_FORBIDDEN');
-    const { envelope, captured, selection } = operation === 'context-select'
-      ? await this.read<EvidenceSelection>(operation, args, options).then(result => ({ ...result, selection: result.envelope.data }))
-      : { ...await this.read<unknown>(operation, args, options), selection: undefined };
+    const result = await this.receiptQuery(operation, args, options);
+    const { envelope, captured, selection, analysis } = result;
     if (!captured || captured.sourceFingerprint !== envelope.sourceFingerprint) throw new IndexError('SOURCE_CHANGED');
     const snapshot = parseProject(new Map(captured.files.map(file => [file.path, file])));
     if (snapshot.fingerprint !== captured.source.fileFingerprint) throw new IndexError('SOURCE_CHANGED');
-    return { envelope, snapshot, selection, headCommit: captured.source.headCommit };
+    return { envelope, snapshot, selection, analysis, headCommit: captured.source.headCommit };
+  }
+  private async receiptQuery(operation: import('./types.js').QueryOperation, args: Record<string, unknown>, options: QueryOptions) {
+    if (operation === 'context-select') {
+      const result = await this.read<EvidenceSelection>(operation, args, options);
+      return { ...result, selection: result.envelope.data, analysis: undefined };
+    }
+    if (operation === 'analyze') {
+      const result = await this.read<BaselineAnalysis>(operation, args, options);
+      return { ...result, selection: undefined, analysis: result.envelope.data };
+    }
+    return { ...await this.read<unknown>(operation, args, options), selection: undefined, analysis: undefined };
   }
   private async read<T>(operation: import('./types.js').QueryOperation, args: Record<string, unknown>, options: QueryOptions) {
     this.authorize(options.scopeToken);

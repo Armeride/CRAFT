@@ -97,6 +97,7 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
               revisionId: "rev_passage_a",
             }),
           ).rejects.toThrow("CONTEXT_FORBIDDEN");
+          await expect(context.tool("context.coverage", {})).rejects.toThrow("REQUEST_INVALID");
           await expect(context.tool("project.validate", {})).rejects.toThrow(
             "REQUEST_INVALID",
           );

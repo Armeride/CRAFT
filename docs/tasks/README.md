@@ -2,7 +2,7 @@
 
 [현재 구현 상태](../IMPLEMENTATION_STATUS.md) · [개발 시작](../START_HERE.md) · [CRAFT 에이전트 개선 계획](../AGENT_ROADMAP.md)
 
-다음 작업은 [015E 검증 요약과 열람 범위 복원](015e-validation-resume.md)이다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
+다음 작업은 [016A 장문 열람과 구간 선택](016a-passage-review.md)이다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
 
 | 작업 | 범위 |
 |---|---|
@@ -20,5 +20,6 @@
 | [015B](015b-section-reads.md) | 작가 모드 구간 색인·검색·읽기와 구간별 열람 기록 |
 | [015C](015c-section-edits.md) | 작가 실행의 허용 범위와 열람 근거를 확인하는 구간 수정 제안 |
 | [015D](015d-evidence-selection.md) | 시점·관점·고정 리비전과 적용 조건에 따른 근거 선별, 출처·누락 기록과 합성 비교 |
+| [015E](015e-validation-resume.md) | 전체 검증 요약과 상세 페이지, 열람 범위 복원과 A~E 전송량·지연 비교 |
 
 새 작업은 번호와 주제를 파일명에 넣고 요청·범위·결정·인수 기준·실행 결과·남은 한계를 기록한다. 작업 기록의 날짜별 계획보다 [구현 상태](../IMPLEMENTATION_STATUS.md)와 최신 개선 계획을 우선한다.

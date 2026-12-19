@@ -221,6 +221,7 @@ describe("internal MCP and browser agent boundary", () => {
         "changes.propose",
         "changes.proposeBatch",
         "context.build",
+        "context.coverage",
         "context.read",
         "entity.get",
         "entity.getMany",
@@ -342,6 +343,13 @@ describe("internal MCP and browser agent boundary", () => {
       expect(partial.isError).not.toBe(true);
       expect(JSON.stringify(partial.content)).toContain("passage_intro");
       expect(JSON.stringify(partial.content)).not.toContain("contentBase64");
+      const progress = await client.callTool({ name: "context.coverage", arguments: {} });
+      expect(progress.isError).not.toBe(true);
+      expect(JSON.stringify(progress.content)).toContain("unreadDocuments");
+      const validation = await client.callTool({ name: "project.validate", arguments: { mode: "summary" } });
+      expect(validation.isError).not.toBe(true);
+      expect(JSON.stringify(validation.content)).toContain("blockingDiagnostics");
+      expect(JSON.stringify(validation.content)).not.toContain("directStatus");
       const badRange = await client.callTool({
         name: "context.read", arguments: { target: "draft", range: { start: -1, end: 2 } },
       });

@@ -13,7 +13,7 @@ import { fileFailure } from "../../project-fs/src/files.js";
 import { captureFiles } from "../../project-fs/src/files.js";
 import { hash } from "../../project-fs/src/files.js";
 import { canonicalJson } from "../../domain/src/canonical.js";
-import type { QueryScope } from '../../domain/src/analysis.js';
+import type { BaselineAnalysis, QueryScope } from '../../domain/src/analysis.js';
 import type { ProjectSnapshot, SourceFile } from "../../domain/src/model.js";
 import type { Revision, Task } from "../../schema/src/generated.js";
 import type { QueryEnvelope } from "../../indexer/src/types.js";
@@ -24,6 +24,10 @@ import type { AgentExecution } from "./contracts.js";
 import { SectionIndex } from "../../indexer/src/sections.js";
 import { readSections, type ReadEvidence, type SectionRequest } from "./section-read.js";
 import { buildBrief, type ContextInputs } from "./brief.js";
+import { loadCommittedProject } from "../../project-fs/src/git-baseline.js";
+import { coveragePage, fullRead, fullRevisionReads } from "./coverage.js";
+import { checkpointReviews, type ReviewReceipt } from "./review-history.js";
+import { validationPage } from "./reports.js";
 
 const identifier = { type: "string", pattern: "^[a-z][a-z0-9_-]{0,255}$" };
 const view = { enum: ["basis", "working"] };
@@ -120,7 +124,14 @@ const searchSchema = (restricted: boolean) => ({
   not: { required: ["evidence", "limit"] },
 });
 
+const reportCursor = { type: "string", pattern: "^[0-9]{1,9}\\.[a-f0-9]{64}$" };
+
 export const knowledgeTools = [
+  {
+    name: "context.coverage",
+    description: "Review read and unread ranges of selected revisions, bound source and live draft. Includes verified checkpoint reads from this view. Follow next.arguments. Read missing ranges via context.read. This grants no edit rights.",
+    inputSchema: schema({ view, cursor: reportCursor }),
+  },
   {
     name: "context.read",
     description: "Read up to 12 sections (32 KiB). target is source (bound revision), draft (live), {entityId,revisionId}, or baseline (selected revisions, requires terms). Optional terms match any literal, anchor filters by ID, range is [start,end) in Unicode code points for one document. expectedSnapshot checks workingFingerprint. Follow omitted.next or restart on BASE_CHANGED.",
@@ -180,8 +191,8 @@ export const knowledgeTools = [
   {
     name: "project.validate",
     description:
-      "Validate references, dependency propagation and review requirements in the bound baseline.",
-    inputSchema: schema({ view }),
+      "Validate the entire baseline. Omit mode for full results. Use summary for counts, details for rows. Follow data.next.arguments. Concatenate ordered fragment.json strings for each oversized entry before parsing.",
+    inputSchema: schema({ view, mode: { enum: ["summary", "details"] }, cursor: reportCursor }),
   },
   {
     name: "task.checkpoint",
@@ -320,6 +331,8 @@ export class RunKnowledge {
   private tail: Promise<unknown> = Promise.resolve();
   private initialFiles: ReadonlyMap<string, SourceFile> | undefined;
   private initialTask: Task | undefined;
+  private restored?: ReviewReceipt[];
+  private resumeCommit?: string;
 
   constructor(
     readonly appData: string,
@@ -335,6 +348,9 @@ export class RunKnowledge {
       this.initialFiles,
       `tasks/${run.taskId}/task.yaml`,
     );
+    // Pin the last committed history once. Working files written during this execution cannot add prior reads.
+    const prefix = "tasks/" + run.taskId + "/working/agent-context-";
+    if (run.headCommit && this.initialTask.outputs.some(path => path.startsWith(prefix))) this.resumeCommit = run.headCommit;
   }
 
   async assertManaged(): Promise<void> {
@@ -436,6 +452,14 @@ export class RunKnowledge {
     return index;
   }
 
+  private async reviews(path: string, taskId: string) {
+    if (this.resumeCommit && !this.restored) {
+      const snapshot = await loadCommittedProject(path, this.resumeCommit);
+      this.restored = checkpointReviews(snapshot, taskId, this.execution.source);
+    }
+    return [...(this.restored ?? []), ...this.receipts];
+  }
+
   private contextualResult(operation: "context-brief" | "context-read", inputs: ContextInputs, args: Record<string, unknown>) {
     if (operation === "context-brief") return { result: buildBrief(inputs, args), receipt: {} };
     if (!validSection(args)) throw fileFailure("REQUEST_INVALID", "Invalid section query", "project.yaml");
@@ -443,14 +467,42 @@ export class RunKnowledge {
     return { result, receipt: { sections: evidence, ...(draftRange ? { draftRange } : {}) } };
   }
 
+  private async formatResult(
+    operation: Parameters<ProjectIndex["query"]>[0], inputs: ContextInputs, args: Record<string, unknown>,
+    { result, analysis, path, targets, includeDraft }: {
+      result: QueryEnvelope<unknown>; analysis: BaselineAnalysis | undefined;
+      path: string; targets: KnowledgeReceipt["targets"]; includeDraft: boolean;
+    },
+  ) {
+    let details: Pick<KnowledgeReceipt, "sections" | "draftRange"> = {};
+    if (operation === "context-brief" || operation === "context-read") {
+      const page = this.contextualResult(operation, inputs, args);
+      result.data = page.result;
+      details = page.receipt;
+    } else if (operation === "context-coverage") {
+      result.data = coveragePage(inputs, await this.reviews(path, inputs.taskId), args["cursor"]);
+    } else if (analysis && args["mode"]) {
+      result.data = validationPage(analysis, {
+        tool: "project.validate", executionId: this.execution.id, snapshotToken: result.snapshotToken,
+        view: inputs.view, cursor: args["cursor"], summaryOnly: args["mode"] === "summary",
+      });
+    } else if (!this.execution.perspective && (includeDraft || operation === "exact" || operation === "exact-many")) {
+      details.sections = fullRevisionReads(inputs.files, targets);
+      const draft = includeDraft && inputs.working.files.get("tasks/" + inputs.taskId + "/working/ui-draft.md");
+      if (draft && draft.text !== undefined) details.sections.push(fullRead("draft", draft.digest, draft.text));
+    }
+    return details;
+  }
+
   private async readWithEvidence(
     operation: Parameters<ProjectIndex["query"]>[0],
     args: Record<string, unknown>,
     selectedView: "basis" | "working",
     scope?: QueryScope,
+    includeDraft = false,
   ) {
     const index = await this.boundIndex(selectedView);
-    const { envelope: result, snapshot: files, headCommit, selection } = await index.queryForReceipt(operation, args, {
+    const { envelope: result, snapshot: files, headCommit, selection, analysis } = await index.queryForReceipt(operation, args, {
       scopeToken: index.scopeToken,
       baselineId: this.execution.baselineId,
       ...(scope ? { scope } : {}),
@@ -471,17 +523,14 @@ export class RunKnowledge {
         "Context inputs changed",
         "project.yaml",
       );
-    let details: Pick<KnowledgeReceipt, "sections" | "draftRange"> = {};
-    if (operation === "context-brief" || operation === "context-read") {
-      const inputs = {
-        execution: this.execution, taskId: run.taskId, basisCommit: run.basisCommit,
-        view: selectedView, snapshotToken: result.snapshotToken, files,
-        working: await this.workingSnapshot(selectedView, files),
-      };
-      const page = this.contextualResult(operation, inputs, args);
-      result.data = page.result;
-      details = page.receipt;
-    }
+    const targets = queryTargets(files, operation, args, result.data);
+    const working = includeDraft || ["context-brief", "context-read", "context-coverage"].includes(operation)
+      ? await this.workingSnapshot(selectedView, files) : files;
+    const inputs = { execution: this.execution, taskId: run.taskId, basisCommit: run.basisCommit,
+      view: selectedView, snapshotToken: result.snapshotToken, files, working };
+    const details = await this.formatResult(operation, inputs, args, {
+      result, analysis, path: run.path, targets, includeDraft,
+    });
     const receipt: KnowledgeReceipt = {
       tool: operation,
       ...(selection ? { selection } : {}),
@@ -495,7 +544,7 @@ export class RunKnowledge {
       ...(this.execution.perspective ? { perspective: this.execution.perspective } : {}),
       basisCommit: run.basisCommit,
       sourceCommit: headCommit,
-      targets: queryTargets(files, operation, args, result.data),
+      targets,
     };
     const path = join(
       this.appData,
@@ -509,7 +558,7 @@ export class RunKnowledge {
     const response = this.execution.perspective
       ? { ...result, scope: { ...result.scope, root: '', commonDir: '', gitDir: '' } }
       : { ...result, ...(selectedView === "working" ? { workingFingerprint: files.fingerprint } : {}) };
-    return { response, files, taskId: run.taskId };
+    return { response, working, taskId: run.taskId };
   }
 
   async preserveReceipts(): Promise<void> {
@@ -523,6 +572,8 @@ export class RunKnowledge {
         {
           version: 1,
           baselineId: this.execution.baselineId,
+          taskId: run.taskId, runId: run.runId, basisCommit: run.basisCommit,
+          originalBasis: this.initialTask?.base.commit, source: this.execution.source,
           receipts: this.receipts,
         },
         null,
@@ -595,15 +646,13 @@ export class RunKnowledge {
       throw fileFailure("REQUEST_INVALID", "Brief parameters require mode brief", "project.yaml");
     if (this.execution.perspective) return this.projectedContext();
     const source = this.execution.source;
-    const { response: context, files, taskId } = await this.readWithEvidence(
+    const { response: context, working: snapshot, taskId } = await this.readWithEvidence(
       source ? "exact" : "catalog",
       source
         ? { entityId: source.entityId, revisionId: source.revisionId }
         : {},
-      selectedView,
+      selectedView, undefined, true,
     );
-    // A basis lookup still needs the live draft and write precondition.
-    const snapshot = await this.workingSnapshot(selectedView, files);
     return {
       context,
       workingFingerprint: snapshot.fingerprint,
@@ -704,7 +753,10 @@ export class RunKnowledge {
         return this.query(operations[name], input['query'] as Record<string, unknown>, selectedView, input['scope'] as QueryScope | undefined);
       }
       case "project.validate":
-        return this.query("analyze", {}, selectedView);
+        if (input["cursor"] !== undefined && input["mode"] !== "details")
+          throw fileFailure("REQUEST_INVALID", "Only details accept a cursor", "project.yaml");
+        return this.query("analyze", input, selectedView);
+      case "context.coverage": return (await this.query("context-coverage", input, selectedView)).data;
       case "context.read": return (await this.query("context-read", input, selectedView)).data;
       case "context.build": return this.context(input, selectedView);
       case "task.checkpoint": {

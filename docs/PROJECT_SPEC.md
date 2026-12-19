@@ -8,7 +8,7 @@
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
 - 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
 - [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
-- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~015D의 검증 범위를 확인한다. 015E 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~015E의 검증 범위를 확인한다. 016A 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
 
 ### 주요 절 바로가기
 
@@ -767,6 +767,8 @@ context manifest에는 요소 ID/리비전/anchor, 본문 지문, baseline Git s
 
 공급자 세션이 존재하면 활용할 수 있다. 없으면 같은 자료로 새 세션을 만든다. 기준이 변경됐으면 변경된 의존성을 먼저 보여주고 재문맥화한다. 모델의 저장되지 않은 내부 추론이나 모든 대화 뉘앙스 복구를 보장하지 않는다.
 
+[015E](tasks/015e-validation-resume.md)의 작가용 `context.coverage`는 실행 시작 시 고정한 Git 커밋에서 작업·원래 기준·실행별 입력 manifest와 일치하는 열람 기록을 찾는다. 조회 기준과 본문·구간 지문이 일치하는 범위만 합친다. 공개 표현, 요약과 근거 선별은 원문 열람으로 기록하지 않는다. [ADR-021](adr/021-validation-and-read-coverage.md)에 따라 복원한 기록은 미열람 범위를 파악하는 데만 사용한다.
+
 ### 9.4 삭제 복원 시험의 범위
 
 - 캐시 DB 삭제: 앱이 자동 재색인하여 동일한 요소·참조·진단·체크포인트 조회를 제공해야 한다.
@@ -1002,8 +1004,10 @@ App Server 연결부는 initialize, thread/turn, event stream, 요청 응답, in
 | 범위 | 도구 | 동작 |
 |---|---|---|
 | 공통 조회 | `knowledge.search`, `entity.get`, `references.reverse`, `context.build` | 제한 관점에서는 이 네 도구만 제공하고 허용된 공개 표현으로 결과를 제한한다. |
-| 작가 조회 | `context.read`, `entity.getMany`, `state.evaluate`, `state.compare`, `narrative.context`, `game.context`, `project.validate` | 구간 검색·조회, 고정 리비전 조회, 가정과 상태 평가, 도메인 조회·검증 |
+| 작가 조회 | `context.read`, `context.coverage`, `entity.getMany`, `state.evaluate`, `state.compare`, `narrative.context`, `game.context`, `project.validate` | 구간 검색·조회와 열람 범위, 고정 리비전 조회, 가정과 상태 평가, 도메인 조회·검증 |
 | 작가 작업 | `task.checkpoint`, `changes.propose`, `changes.proposeBatch` | 체크포인트 보존과 미채택 새 리비전 제안. 검토·채택·통합은 사용자 절차로 분리한다. |
+
+`project.validate`는 전체 분석을 유지한다. 기본 호출은 전문을 반환하고 `mode`가 `summary`이면 집계와 분석 지문을, `details`이면 진단·노드·업데이트·순환 요소·문맥 검사 내역을 페이지로 반환한다.
 
 [일괄 처리](tasks/014-agent-batches.md)는 1~32개 항목을 다룬다. 조회는 항목별 결과를 입력 순서대로 반환하고 제안은 요청 전체를 함께 검증·저장한다. 동일 요청을 재전송할 때는 같은 요청 ID와 내용을 사용한다.
 

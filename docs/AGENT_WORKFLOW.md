@@ -50,6 +50,20 @@
 
 결과는 최대 12구간, 32 KiB다. `omitted`가 있으면 해당 페이지의 `omitted.next.arguments`를 그대로 사용한다. 검색어와 범위를 바꾸려면 커서를 빼고 새로 조회한다. `BASE_CHANGED`가 발생하면 첫 요약부터 다시 확인한다. [구간 조회 기록과 한계](tasks/015b-section-reads.md)를 참고한다.
 
+## 검증과 미열람 구간 확인
+
+작가 모드에서 다음과 같이 조회한다. 독자·인물 관점의 공개 표현은 원문 열람 내역과 분리한다.
+
+| 목적 | 호출 | 확인할 내용 |
+|---|---|---|
+| 전체 검증의 요약 | `project.validate({"mode":"summary"})` | `data.summary`의 배포 가능 여부, 차단 진단과 의존성 차단 사유 수, 문맥 오류, 분석 지문 |
+| 검증 내역 | `project.validate({"mode":"details"})` | `data.rows`에서 진단·요소 상태·업데이트·순환 요소·문맥 검사를 확인하고 `data.next.arguments`로 이어간다. 기존 `project.validate({})`는 전체를 반환한다. |
+| 문서와 필수 근거의 남은 범위 | `context.coverage({})` | `summary`에서 건수를 보고 `rows`의 `read`, `unread`와 `required[].unread`를 확인한다. `next.arguments`로 이어간다. |
+
+`unread`의 각 범위를 같은 `view`에서 `context.read`의 `range`로 요청한다. `target`은 해당 행의 값을, `expectedSnapshot`은 `summary.workingFingerprint`를 사용한다. 열람 범위나 작업이 달라져 `BASE_CHANGED`가 오면 첫 페이지부터 다시 조회한다. 빈 문서는 `summary.empty`로 별도 집계한다. 필수 근거의 `unread`가 `null`이면 지문을 확인할 수 없으므로 재선별한다. `summary.missing`이 남으면 누락 사유도 확인한다.
+
+한 페이지에 담기 어려운 항목은 `fragment.entry`별로 `fragment.part` 순서에 따라 `fragment.json`을 마지막 조각까지 이어 붙인 뒤 JSON으로 해석한다. [검증·열람 계약과 측정 결과](tasks/015e-validation-resume.md)를 참고한다.
+
 ## 한 구간만 수정하도록 요청하기
 
 현재 [구간 수정](tasks/015c-section-edits.md)은 작가 실행 시작 API와 모의 실행기로 검증할 수 있다. 웹 편집기에서 선택 범위를 전달하는 기능은 016A에서 연결할 예정이다. 프롬프트에 위치를 적는 것만으로는 구간 제한이 설정되지 않는다.
