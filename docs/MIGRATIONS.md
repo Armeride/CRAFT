@@ -1,4 +1,4 @@
-# 단계 2 — 격리된 형식 마이그레이션
+# 격리된 형식 마이그레이션
 
 기준은 PROJECT_SPEC.md v1.1 14절·18절이다. 제품 core v1은 유지했다. **fixture 전용 core v1→v2**로 엔진을 검증하며, 제품 v2를 출시하거나 프로젝트 열기만으로 원본을 변환하지 않는다.
 
@@ -113,7 +113,7 @@ exit code: 완료/no-op 0, 결정 대기 3, 실패/재검토 필요 1. 성공한
 - 단계 3부터 공통 metadata OS lock 안에서 기존 exclusive-create migration sentinel을 유지한다. timeout/PID로 빼앗지 않는다. OS lock은 프로세스 사망 후 커널 release를 확인하지만 legacy sentinel은 자동 탈취하지 않는다. [잠금 계약](WORKSPACES.md)을 따른다.
 - 정리 API는 app 소유 경로·branch·completed journal·결과 commit/history·dirty/untracked/ignored 데이터를 확인한다. 미보존 상태는 거부하고 clean tree를 제거해도 branch를 남긴다. 기본 실행은 자동 정리하지 않는다.
 - Windows 네이티브·정규 파일에서 검증했다. symlink/submodule, 모든 attributes 조합, 다른 OS를 지원 완료로 표시하지 않는다. worktree는 OS sandbox가 아니다.
-- 일반 writer 잠금/journal, 프로젝트 등록과 task/run 수명주기는 단계 3의 [WORKSPACES.md](WORKSPACES.md)에 구현했다. migration failed/review_required의 자동 재실행 정책은 바꾸지 않았다. 복구 UI와 B/T/R의 cross-schema 정규화 통합은 후속 단계다.
+- 일반 writer 잠금/journal, 프로젝트 등록과 task/run 수명주기는 단계 3의 [WORKSPACES.md](WORKSPACES.md)에 구현했다. migration failed/review_required의 자동 재실행 정책은 바꾸지 않았다. [저장·통합 복구](MANUAL_WORKFLOW.md)와 [형식 정규화 시험](tasks/009-release-acceptance.md)은 별도 절차다.
 
 local Git runner는 shell을 쓰지 않고 hooks/fsmonitor/filter와 상속 Git scope 변수를 차단한다. worktree --no-checkout/read-tree 후 raw blob을 materialize하고 hash-object --no-filters/update-index/commit-tree로 바이트를 보존한다. 근거: [worktree](https://git-scm.com/docs/git-worktree), [read-tree](https://git-scm.com/docs/git-read-tree), [hash-object](https://git-scm.com/docs/git-hash-object), [update-index](https://git-scm.com/docs/git-update-index), [commit-tree](https://git-scm.com/docs/git-commit-tree).
 

@@ -1,12 +1,12 @@
-# 단계 3 — Git 프로젝트와 작업 보존
+# Git 프로젝트와 작업 보존
 
-기준: 명세 10~11·16·18절, REVIEW_NOTES R-08/09/18/19. 웹 UI·실제 모델·SQLite가 없는 application command 단계다. [ADR-008](adr/008-task-workspaces-and-write-leases.md)에 설계 이유를 기록한다.
+사용자 프로젝트의 Git 작업과 CLI 계약을 설명한다. [ADR-008](adr/008-task-workspaces-and-write-leases.md)에 설계 이유를 기록했다. CRAFT 소스 저장소 개발 규칙은 [AGENTS.md](../AGENTS.md)를 따른다.
 
 ## 요구와 설계의 구분
 
 - 확정 요구: 실행별 branch/worktree, 실행 전 목표·brief·초기 checkpoint commit, 원본 dirty/index 보존, Git에서 작업 재발견, 비파괴 import, 보존 확인 후 정리.
 - 채택한 설계: Node 네이티브 파일 잠금, repo metadata와 worktree 쓰기 잠금 분리, 파일 digest 검사와 forward journal 복구, 원본 HEAD 기본값 및 명시 경로 snapshot, fake 실행기와 별도 integration 공간.
-- 후속 결정: 실제 provider interrupt/process-tree 종료, UI 검토·승인·통합 토큰, 전체 문맥 재구성과 provider 교체, SQLite 색인, 전원 장애·네트워크 파일시스템·다른 OS의 내구성. 단계 4~9에서 검증하며 현재 지원으로 표시하지 않는다.
+- 연동 범위는 [색인](INDEXING.md), [실행기 중단](AGENT_WORKFLOW.md), [재개와 실행기 교체](RESUME_AND_TOOLS.md), [검토와 통합](MANUAL_WORKFLOW.md)을 따른다. 물리적 전원 차단·네트워크 파일시스템의 내구성은 보장하지 않는다.
 
 ## 식별자와 저장 위치
 
@@ -64,7 +64,7 @@ npm run workspace -- status --app-data D:/craft-local --run run_...
 
 같은 저장소의 두 run은 서로 다른 worktree·branch·working 파일을 쓴다. 짧은 Git metadata 변경만 repo 잠금으로 직렬화한다. fake가 실행 중이면 같은 run의 중복 실행·복구·정리를 execution OS lock으로 차단한다. 완료한 run의 fake 재실행도 거부한다.
 
-`save`의 경로는 해당 task의 `working/` 아래 상대 경로다. 처음 만들 때 `null`, 수정할 때 이전 SHA-256을 요구한다. 현재 파일 hash가 다르면 `FILE_CHANGED_EXTERNALLY`로 중단한다. `cancel`은 먼저 `cancelling`을 기록하며 실행기가 중단을 확인하고 checkpoint를 보존한 뒤 `cancelled`가 된다. CLI의 fake는 테스트 실행기이고 실제 provider 강제 종료는 단계 6이다. 대기 중 취소된 run도 실행기 또는 recover가 보존 상태를 확정한다.
+`save`의 경로는 해당 task의 `working/` 아래 상대 경로다. 처음 만들 때 `null`, 수정할 때 이전 SHA-256을 요구한다. 현재 파일 hash가 다르면 `FILE_CHANGED_EXTERNALLY`로 중단한다. `cancel`은 먼저 `cancelling`을 기록하며 실행기가 중단을 확인하고 checkpoint를 보존한 뒤 `cancelled`가 된다. CLI의 fake는 테스트 실행기다. 실제 실행기의 종료 상태는 [중단과 재시도](AGENT_WORKFLOW.md#중단과-재시도)에서 확인한다. 대기 중 취소된 run도 실행기 또는 recover가 보존 상태를 확정한다.
 
 ~~~powershell
 npm run workspace -- recover --app-data D:/craft-local --run run_...
@@ -73,7 +73,7 @@ npm run workspace -- resume --app-data D:/craft-local --registration reg_... --t
 
 `recover`는 살아 있는 execution 잠금을 빼앗지 않는다. journal을 복구한 후 `interrupted` checkpoint를 남기고 모델을 자동 재실행하지 않는다. Git commit 직후 로컬 run.json 갱신만 끊겼다면 같은 run의 checkpoint·공통 조상·파일 hash를 확인해 보존 commit을 재연결한다. 안전성을 입증할 수 없으면 폴더를 유지하고 명시적인 Git checkpoint 선택을 요구한다. 초기 준비가 정본 task/checkpoint를 쓰기 전에 중단되었다면 실행을 시작하지 않고 원본에서 새 task를 만든다.
 
-`resume`는 refs/tree에서 찾은 task와 사용자가 고른 조상 commit을 읽어 **새 run/worktree**를 만든다. 목표·출력·과거 base와 checkpoint는 유지하고 새 초기 checkpoint를 추가한다. 오래된 run/provider session을 자동 부활시키지 않는다. 이 단계의 기본 Git 복원은 단계 7의 공급자 교체·스킬/전체 문맥 재구성을 대체하지 않는다.
+`resume`는 refs/tree에서 찾은 task와 사용자가 고른 조상 commit을 읽어 **새 run/worktree**를 만든다. 목표·출력·과거 base와 checkpoint는 유지하고 새 초기 checkpoint를 추가한다. 오래된 run/provider session을 자동 부활시키지 않는다. 실행기를 전환할 때는 [보존 지점에서 재개](RESUME_AND_TOOLS.md)를 따른다.
 
 ## dirty와 잠금·복구
 
@@ -111,7 +111,7 @@ npm run workspace -- integration --app-data D:/craft-local --registration reg_..
 
 등록 경로 이동은 모든 실행을 멈춘 뒤 사용자가 외부에서 수행한다. `relocate`는 이전 경로 부재와 동일 project_id를 확인하고 `git worktree repair` 후 registration 경로를 갱신한다. 이동 자체를 실행하는 명령은 아니다. 이번 Windows 환경에서 populated `.git` 부모 폴더 rename이 거부되어 테스트는 fixture 소유 경로를 확인한 **복사→이전 경로 제거**로 이동을 만들었다. 한국어·공백 새 경로와 기존 linked worktree의 재연결은 검증했다.
 
-`integration`은 target의 현재 commit으로 **별도 integration worktree**를 준비한다. active target이 dirty여도 그 파일/index를 건드리지 않는다. 아직 merge·승인·target ref 갱신은 하지 않는다. 실제 검토와 B/T/R 통합은 단계 5/9다.
+`integration`은 target의 현재 commit으로 **별도 integration worktree**를 준비한다. active target이 dirty여도 그 파일/index를 건드리지 않는다. 이 명령만으로는 merge·승인·target ref 갱신이 일어나지 않는다. [검토·통합과 복구](MANUAL_WORKFLOW.md)는 별도 절차다.
 
 ## 비파괴 import
 
@@ -123,7 +123,7 @@ npm run workspace -- import --app-data D:/craft-local --registration reg_... --s
 
 `craft.import@1` 선언형 확장에 source_path/source_commit/source_digest와 body_transform을 기록하고 스키마 bytes를 lock으로 고정한다. 원본 frontmatter를 메타데이터로 추출하지 않으며 본문에는 출처 머리말을 붙인다. 본문 복사본은 LF로 정규화하고 `[[ref:`/HTML 시작 문자를 literal로 escape해 임의의 정본 참조/anchor로 해석하지 않는다. **원본 파일은 BOM/CRLF까지 그대로 남긴다.** 사실·인물·관계를 자동 확정하거나 approved/review를 만들지 않는다. 결과 branch/worktree를 검토하고 필요하면 그 worktree를 별도로 등록할 수 있다. 원본 branch로 자동 통합하지 않는다.
 
-import의 다중 파일 후보도 공통 journal writer를 통과한다. 실패한 operation/worktree/journal은 보존하고 자동 재실행·자동 정리하지 않는다. CLI `recover`는 task run용이며, import 실패의 일반 UI/운영 복구 흐름은 후속 단계에서 확장한다.
+import의 다중 파일 후보도 공통 journal writer를 통과한다. 실패한 operation/worktree/journal은 보존하고 자동 재실행·자동 정리하지 않는다. CLI `recover`는 task run 전용이다. 가져오기 결과가 불명확하면 [관리 화면](MANUAL_WORKFLOW.md)과 보존된 브랜치를 먼저 확인한다.
 
 ## 로컬과 원격 보존
 
@@ -131,4 +131,4 @@ import의 다중 파일 후보도 공통 journal writer를 통과한다. 실패�
 
 `localPreserved`는 현재 clone의 HEAD/local ref에, `remotePreserved`/remoteRefs는 현재 clone에 기록된 **remote-tracking ref와 정확히 같은 commit**에 대한 표시다. 마지막 fetch/clone 때의 관측이며 현재 서버 상태를 실시간 보증하지 않는다. 이 앱은 자동 push하지 않는다. 새 clone에는 원격에 보낸 refs의 작업만 있으며 로컬 전용 task는 나타나지 않는다. 오프라인 bare fixture로 두 경우를 실제 비교한다.
 
-이 단계는 정규 파일 중심의 로컬 Windows Git에서 검증했다. worktree/잠금은 협력하는 앱의 격리 장치이고 악의적인 로컬 프로세스·직접 shell·외부 API의 OS 보안 경계가 아니다.
+이 흐름은 정규 파일 중심의 로컬 Windows Git에서 검증했다. worktree/잠금은 협력하는 앱의 격리 장치이고 악의적인 로컬 프로세스·직접 shell·외부 API의 OS 보안 경계가 아니다.

@@ -51,15 +51,21 @@ it('does not cache files changed within the racy-clean window', async () => {
   expect(counts()).toEqual({ hit: 0, miss: again.size });
 });
 
-it('rejects a cached file that was replaced by a symlink', async () => {
+it('rejects a cached file path replaced by a symbolic link or junction', async () => {
   const root = await project(), readme = join(root, 'README.md');
   later(10);
   await captureFiles(root);
   await rename(readme, join(root, 'README.real'));
-  await symlink(join(root, 'README.real'), readme);
-  const failure = await captureFiles(root).then(() => undefined, (error: unknown) => error);
-  expect(failure).toBeInstanceOf(ValidationFailure);
-  expect((failure as ValidationFailure).diagnostics.map(issue => issue.code)).toContain('PATH_SYMLINK');
+  try {
+    await symlink(join(root, 'README.real'), readme);
+  } catch (error) {
+    if (process.platform !== 'win32' || !(error instanceof Error) || !('code' in error) || error.code !== 'EPERM') throw error;
+    // Windows can deny file symlinks. A junction exercises the same Dirent link check at the cached path.
+    await symlink(join(root, 'tasks'), readme, 'junction');
+  }
+  const capture = captureFiles(root);
+  await expect(capture).rejects.toBeInstanceOf(ValidationFailure);
+  await expect(capture).rejects.toMatchObject({ diagnostics: [{ code: 'PATH_SYMLINK', path: 'README.md' }] });
 });
 
 it('returns files in name-sorted depth-first order and fails where the ordered walk fails', async () => {

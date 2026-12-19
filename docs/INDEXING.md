@@ -1,6 +1,6 @@
-# 단계 4 색인·진단·검색
+# 색인·진단·검색
 
-2026-11-11. [ADR-011](adr/011-worker-index-and-generations.md), [상태 계약](STATE_MODEL_V1.md)을 따른다. packages/indexer의 ProjectIndex가 CLI와 향후 REST/MCP가 함께 호출할 application service다. 파일과 Git이 정본이고 SQLite는 삭제 가능한 파생 캐시다.
+[ADR-011](adr/011-worker-index-and-generations.md), [상태 계약](STATE_MODEL_V1.md)을 따른다. CLI·REST·MCP는 `packages/indexer`의 `ProjectIndex`를 공통으로 사용한다. 파일과 Git이 정본이고 SQLite는 삭제 가능한 파생 캐시다.
 
 ## 범위와 조회
 
@@ -10,14 +10,17 @@ ProjectIndex.registered(appData, registrationId), .run(appData, runId, working|b
 
 | operation | 현재 결과 |
 |---|---|
-| catalog | 같은 generation의 프로젝트·baseline·요소/리비전 목록. 단계 5 UI가 사용하는 서비스 operation이며 index CLI에는 별도 명령을 추가하지 않음 |
+| catalog | 같은 generation의 프로젝트·baseline·요소/리비전 목록. 웹 UI가 사용하는 서비스 operation이며 index CLI에는 별도 명령을 추가하지 않음 |
 | exact / selected | exact 고정 revision / baseline이 선택한 revision의 원문·metadata |
 | search | 제목·별칭·ID/전문 검색, 제한된 요약/snippet, history/files는 명시 선택 |
 | reverse | exact target의 직접·간접 역참조와 경로, 활성 closure 기본/history 선택 |
 | analyze | baseline 전체 검증·전파·releaseEligible·갱신 경고 |
 | diff | metadata 경로별 변경, reference_id별 변화, 본문 공통 접두/접미 기반 단일 hunk |
 | tasks | 파일에 있는 task/checkpoint 등과 working files |
-| state / state-input | 상태 raw 계약 / 검증한 가정 입력·근거 digest, 평가 결과 없음 |
+| exact-many | 한 스냅샷에서 여러 고정 리비전을 순서대로 조회한다. [일괄 도구](tasks/014-agent-batches.md) |
+| state / state-input | 상태 정의와 검증한 가정 입력·근거 digest |
+| state-options / state-evaluate / state-compare | 상태 선택지·평가·비교 |
+| story-options / story / game | 장면·관점 선택지와 조회, 게임 규칙과 빌드 관찰 |
 
 baseline/scope를 명시할 수 있다. selected/search/reverse/state/state-input은 continuity/platform/mode를 검증한다. baseline으로 단일 scope를 결정할 수 없고 제한 차원이 여러 후보면 명시 입력을 요구한다. analyze는 baseline 전체를 검사하므로 별도 scope 필터를 받지 않는다. diff는 비교 기반이며 3-way merge나 통합은 제공하지 않는다.
 
@@ -29,7 +32,7 @@ DB는 앱 데이터의 caches/<scope SHA-256>/index.sqlite에 둔다. format 1, 
 
 source_files에는 정확한 raw bytes/hash를 저장하고 다시 읽을 때 해시·텍스트·parser를 검증한다. revisions/names/edges/selections/diagnostics/state_records/document_records/document_fts는 파생 테이블이다. 변경 파일·revision·FTS 행은 증분 upsert/delete한다. **현재 그래프·baseline·진단은 전체 재분석**한다. 영향 closure만 재계산하는 최적화는 후속 성능 단계다.
 
-앱 writer는 쓰기 완료 시 worktree별 source epoch를 갱신한다. 외부 편집은 조회/status/명시 rebuild의 파일 hash 대조로 감지하고 조회 시 자동 refresh한다. 독립 background watcher는 아직 없으며 단계 5에서 갱신 힌트로 연결한다. 정확성은 watcher 이벤트에 의존하지 않는다. 중요한 query는 원본 전후 검사를 수행한다.
+앱 writer는 쓰기 완료 시 worktree별 source epoch를 갱신한다. 외부 편집은 조회/status/명시 rebuild의 파일 hash 대조로 감지하고 조회 시 자동 refresh한다. [웹 서버의 파일 감시](../apps/server/events.ts)는 UI 갱신 신호를 보낸다. 정확성은 watcher 이벤트에 의존하지 않는다. 중요한 query는 원본 전후 검사를 수행한다.
 
 [작업 013](tasks/013-agent-snapshot-reuse.md)부터 고정 basis는 ProjectIndex 인스턴스에서 커밋 파일을 재사용한다. 매번 작업 범위와 Git 저장소·커밋을 확인하고 replace ref가 있으면 재사용하지 않는다. working은 조회 전후 전체 검사로 변경을 확인한다. MCP의 조회 근거와 현재 초안은 조회 종료 시 검증된 같은 파일에서 읽는다. 별도의 쓰기 요청은 최신 파일과 expectedSnapshot을 다시 대조한다.
 
@@ -54,15 +57,15 @@ baseline의 적용 depends_on은 선택 revision과 일치해야 한다. cites/e
 
 update_policy pinned는 알림만 제공하고 track_approved/track_all은 parents DAG의 후속과 형제 분기를 구분한다. 날짜나 높은 번호로 latest를 정하지 않는다. 출발 revision·baseline·기존 target·후보 scope의 공통 영역이 있어야 경고하므로 PvP 후속이 PvE에 전파되지 않는다. 핀은 자동 교체하지 않는다.
 
-releaseEligible에는 직접 approved뿐 아니라 고정 subject의 user review·semantic model/digest·dependency manifest digest·scope 유효성이 필요하다. draft 핀에 승인 후속이 생겨도 blocker는 유지한다. 이것은 **release 준비도 검사**이며 통합 권한이 아니다. 사용자 diff 승인/token, target HEAD 재검증·통합은 단계 5/9에서 추가한다.
+releaseEligible에는 직접 approved뿐 아니라 고정 subject의 user review·semantic model/digest·dependency manifest digest·scope 유효성이 필요하다. draft 핀에 승인 후속이 생겨도 blocker는 유지한다. 이것은 **release 준비도 검사**이며 통합 권한이 아니다. 사용자 diff 승인과 대상 HEAD 재검증은 [통합 절차](MANUAL_WORKFLOW.md)를 따른다.
 
-진단에는 안정된 code, messageKey, 구조화 params와 위치를 둔다. 기존 message는 fallback이다. Ajv 오류도 validation key/params를 제공한다. 번역된 UI 문자열을 정본/의미 digest로 쓰지 않는다. ko/en catalog와 화면은 단계 5에서 구현한다.
+진단에는 안정된 code, messageKey, 구조화 params와 위치를 둔다. 기존 message는 fallback이다. Ajv 오류도 validation key/params를 제공한다. 번역된 UI 문자열을 정본/의미 digest로 쓰지 않는다. 웹 화면은 ko/en catalog를 사용한다.
 
 ## 검색과 실제 실행
 
 ID/제목/별칭은 검색용 NFC로 정규화하고 원문은 변경하지 않는다. auto 모드의 1~2 code point는 exact 이름/별칭 경로, 3 이상은 literal FTS5 trigram 경로다. 짧은 본문 substring은 명시 text 모드의 bounded fallback이다. SQL은 parameter binding하고 FTS 입력은 literal 인용한다. [SQLite trigram 문서](https://www.sqlite.org/fts5.html#the_trigram_tokenizer)의 짧은 검색어 한계를 보완한 선택이다.
 
-검색은 기본 baseline 선택만 반환한다. history/files를 켜야 과거 revision/working file이 포함된다. hit에는 전체 body/meta를 싣지 않고 최대 200 code point의 snippet과 요약만 반환한다. NFC 검색 위치를 원문 grapheme 위치로 매핑해 NFD/emoji에서도 원문을 보존한다. 정확한 전체 원문은 exact로 읽는다. character/reader 비밀 필터를 아직 제공하지 않는다.
+검색은 기본 baseline 선택만 반환한다. history/files를 켜야 과거 revision/working file이 포함된다. hit에는 전체 body/meta를 싣지 않고 최대 200 code point의 snippet과 요약만 반환한다. NFC 검색 위치를 원문 grapheme 위치로 매핑해 NFD/emoji에서도 원문을 보존한다. 정확한 전체 원문은 exact로 읽는다. 인물·독자 관점에서는 허용된 공개 표현만 검색·조회한다. [관점별 범위](DOMAIN_WORKFLOW.md#장면과-관점)를 따른다.
 
 빌드 후 독립 사용자 Git 프로젝트를 등록한다. 꺾쇠 부분은 실제 ID로 바꾼다.
 
@@ -79,4 +82,4 @@ npm run index -- state-input --app-data D:/craft-local --registration <등록-ID
 
 registration 대신 --run <run-ID>를 쓰면 같은 task worktree를 조회한다. --view basis는 run의 고정 basis를 읽는다. 일반 등록의 basis는 --view basis --commit <OID>를 함께 지정한다. query는 --baseline, --expected-snapshot, --allow-stale true|false, --auto-rebuild true|false를 받는다. --scope는 continuity/platform/mode 문자열 JSON 파일, state-input --inputs는 override JSON 파일이다. analyze는 release 불가 시 exit 2, 성공 0, 명령/조회 오류 1이다. 상세 flag는 [CLI](../tools/index-cli.ts)를 따른다.
 
-현재 작은 fixture에서의 실측과 시험 수는 [구현 상태](IMPLEMENTATION_STATUS.md)에 기록한다. 1,000요소/10,000리비전의 p95·증분·전체 재구축 목표는 단계 9에서 검증한다.
+1,000요소·10,000리비전의 전체 재구축과 조회 성능은 [단계 9](tasks/009-release-acceptance.md#성능-재현)와 [013](tasks/013-agent-snapshot-reuse.md)을 참조한다. 일반 작업 폴더의 exact p95와 증분 점검은 목표에 미달했다.

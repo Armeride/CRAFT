@@ -39,15 +39,17 @@ npm run ui:preview -- --port 4174
 
 대시보드 그래프는 실제 Reference의 정확한 리비전을 사용한다. 현재 분류의 직접 이웃과 과거 고정본을 구분하고 최대 48개 요소/120개 관계의 잘림을 알린다. 전체 정보는 요소 상세에서 확인한다. 외부 라이브러리는 검토만 했으며 설치/실행/설정 노출하지 않았다. 고급 layout/위치 저장·내보내기·수동 고정·pinch는 후순위다.
 
-상태 정의는 편집할 수 있다. 상태 조건 평가와 시점·actor 비교는 계획된 기능이다. 본문 외 구조화 metadata/새 revision/review/baseline 편집, autosave, proposal 영속 idempotency·사용자 diff/HEAD 승인·정본 통합·중단 복구, clone/import/migration 화면·SSE를 단계 5에서 완성했다. 폰트 인식의 실제 OS/브라우저 확대와 추가 세부 설정은 독립 확장으로 남긴다.
+상태 정의는 **직접 편집**에서 변경한다. **시점과 상태**에서 시점이나 개체별 가정을 바꿔 비교하고, 인물·독자에게 공개된 표현과 게임 규칙을 조회한다. [상태와 관점 예시](DOMAIN_WORKFLOW.md)를 참고한다.
 
 ## 검증
+
+[개발 환경](DEVELOPMENT.md)에 따라 검사 도구와 Chrome을 준비한다.
 
 ~~~powershell
 npm run check
 npm run test:ui
 ~~~
 
-check는 생성 타입·core/web typecheck·서버/worker/Vite build·전체 Vitest다. test:ui는 매번 별도의 .tmp/ui-e2e-<식별값>과 4175 포트에서 Chrome headless를 실행하며 사용자 브라우저 profile을 사용하지 않는다. 현재 화면의 ko/en·라이트/다크 자동 WCAG A/AA 검사를 포함한다. 자동 검사 통과는 모든 수동 접근성/OS 지원 완료가 아니다.
+check는 생성 타입·타입 검사·빌드·정적 분석·Vitest를 실행한다. test:ui는 매번 별도의 .tmp/ui-e2e-<식별값>과 4175 포트에서 Chrome headless를 실행하며 사용자 브라우저 profile을 사용하지 않는다. 현재 화면의 ko/en·라이트/다크 자동 WCAG A/AA 검사를 포함한다. 자동 검사 통과는 모든 수동 접근성/OS 지원 완료가 아니다.
 
 설치 글꼴의 허용/미지원 분기는 브라우저 API를 모의한 시험으로 검증했다. 실제 OS 폰트 권한은 사용자가 직접 확인한다. 큰 목록은 모의 catalog를 주입해 메뉴 유지/독립 스크롤을 검증하며 실제 1,000요소/10,000리비전 성능 목표와 구분한다. 느린 초기 조회를 주입해 저장된 대화 복원 전에 새 작업을 만들지 않는지도 확인한다.
