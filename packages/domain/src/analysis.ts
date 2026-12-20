@@ -72,7 +72,7 @@ export function stronglyConnected(keys: readonly string[], edges: readonly Edge[
   return components.sort((a, b) => a[0]!.localeCompare(b[0]!, 'en'));
 }
 
-function reviewCovers(review: Scope, subject: Scope, baseline: Scope): boolean {
+export function reviewCovers(review: Scope, subject: Scope, baseline: Scope): boolean {
   if ((review.continuity ?? 'main') !== (subject.continuity ?? 'main')) return false;
   return (['platform', 'mode'] as const).every(key => {
     const effective = subject[key] && baseline[key] ? subject[key]!.filter(value => baseline[key]!.includes(value)) : subject[key] ?? baseline[key];

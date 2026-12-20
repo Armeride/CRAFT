@@ -5,7 +5,7 @@ CRAFT는 소설과 게임 기획을 위한 로컬 우선 웹 앱이다. 사용�
 ## 먼저 확인할 것
 
 1. Windows x64의 PowerShell에서 `git status --short --branch`, `git log -1 --oneline --decorate`, `git diff --stat`, `git diff --cached --stat`으로 작업 기준과 기존 변경을 확인한다. 사용자가 지정한 기준을 유지하고 미커밋 변경을 보존한다.
-2. [구현 상태](IMPLEMENTATION_STATUS.md)에서 지원 범위와 한계를 확인한다. 에이전트 개선은 [공통 계획](AGENT_ROADMAP.md), [015B 조회 계약](tasks/015b-section-reads.md), [015C 구간 수정](tasks/015c-section-edits.md), [015D 근거 선별](tasks/015d-evidence-selection.md), [015E 검증과 재개](tasks/015e-validation-resume.md), [016A 장문 열람과 구간 선택](tasks/016a-passage-review.md)과 [016B 계획](tasks/016b-proposal-review.md)을 읽는다. 계획 검토와 제품 구현, 실제 자료 이관은 별개 작업이다.
+2. [구현 상태](IMPLEMENTATION_STATUS.md)에서 지원 범위와 한계를 확인한다. 에이전트 개선은 [공통 계획](AGENT_ROADMAP.md), [015B 조회 계약](tasks/015b-section-reads.md), [015C 구간 수정](tasks/015c-section-edits.md), [015D 근거 선별](tasks/015d-evidence-selection.md), [015E 검증과 재개](tasks/015e-validation-resume.md), [016A 장문 열람과 구간 선택](tasks/016a-passage-review.md), [016B 출처별 제안·결정·영향 검토](tasks/016b-proposal-review.md)와 [016C 계획](tasks/016c-selective-integration.md)을 읽는다. 계획 검토와 제품 구현, 실제 자료 이관은 별개 작업이다.
 3. [요구사항과 불변 조건](REQUIREMENTS.md)에서 변경에 해당하는 FR을 찾고 [명세](PROJECT_SPEC.md), [인수 시험표](IMPLEMENTATION_PLAN.md), 관련 [ADR](adr/)과 테스트를 대조한다. [초기 설계 검토](REVIEW_NOTES.md)는 결정 배경을 찾을 때 쓴다.
 4. [개발 환경](DEVELOPMENT.md)에 따라 설치하고 검증한다. 실제 공급자 호출은 사용자 동의 범위에서만 진행한다. 개발 저장소의 push와 PR은 [Git과 PR](../AGENTS.md#git과-pr) 규칙을 따른다.
 

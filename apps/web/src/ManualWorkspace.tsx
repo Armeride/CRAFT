@@ -1,3 +1,4 @@
+import { ProposalReview } from './ProposalReview.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ManualInspection, ManualCommand, ManualResult } from '../../../packages/tasks/src/manual-contracts.js';
@@ -58,6 +59,10 @@ export function ManualWorkspace({ runId, baselineId, source, text, expectedDiges
   return <section className="manual-workspace"><div className="section-heading"><h2>{t('manual.title')}</h2><label>{t('manual.view')}<select value={view} onChange={event => setView(event.target.value as 'working' | 'basis')}><option value="working">{t('manual.working')}</option><option value="basis">{t('manual.basis')}</option></select></label></div><p className="helper-text">{t(inspection?.integrated ? 'manual.closedHint' : 'manual.hint')}</p>
     <div className="manual-context"><label>{t('baseline.label')}<select value={selectedBaseline} onChange={event => setSelectedBaseline(event.target.value)}>{inspection?.baselines.map(baseline => <option value={baseline.id} key={baseline.id}>{baseline.name}</option>)}</select></label><span role="status">{t('manual.editor.' + editorState)}</span></div>
     {view === 'basis' ? <div className="manual-basis"><h3>{t('manual.basis')}</h3><p>{t('manual.basisHint')}</p>{catalog?.entities.map(entity => <p key={entity.entityId}>{entity.entityId} · {entity.selectedRevision}</p>)}</div> : <>
+    {inspection && !running && inspection.proposalRows.length > 0 &&
+      <ProposalReview inspection={inspection} baselineId={selectedBaseline}
+        disabled={busy || inspection.integrated || preview?.state === 'applied'}
+        refresh={refresh} report={report}/>}
     {editorState === 'conflict' && <div className="error-banner"><p>{t('manual.editorConflict')}</p><button className="secondary-button" onClick={() => { void runCommand(runId, async send => { const current = await send<Inspection>(`/api/runs/${runId}/manual?baselineId=${encodeURIComponent(selectedBaseline)}`); const result = await send<{ editor: { text: string; digest: string }; backup: string }>(`/api/runs/${runId}/conflict-resolution`, { resource: 'editor', mode: 'overwrite', localText: pretty({ version: 1, form }), expectedDigest: current.editor.digest }); editorDigest.current = result.editor.digest; savedEditor.current = pretty({ version: 1, form }); setEditorState('saved'); setMessage(t('conflict.editorResolved', { path: result.backup })); report(null); }).catch(report); }}>{t('manual.retryEditor')}</button></div>}
     <fieldset disabled={busy || !initialized.current || inspection?.integrated || preview?.state === 'applied'} className="manual-fields"><legend>{t('manual.revision')}</legend>
       <label>{t('manual.source')}<select value={workingKey === '/' ? '' : workingKey} onChange={event => { void selectSource(event.target.value); }}><option value="">{t('manual.newElement')}</option>{catalog?.entities.flatMap(entity => entity.revisions.map(revision => <option key={entity.entityId + '/' + revision.revisionId} value={entity.entityId + '/' + revision.revisionId}>{revision.title} · {revision.revisionId}</option>))}</select></label>

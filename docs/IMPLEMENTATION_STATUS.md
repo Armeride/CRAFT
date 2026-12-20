@@ -1,8 +1,8 @@
 # 구현 상태
 
-2026-12-20 · `codex/agent-metrics`의 [015E](tasks/015e-validation-resume.md) 커밋 `cd8d6b8`을 기준으로 [016A 장문 열람과 구간 선택](tasks/016a-passage-review.md)을 구현했다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
+2026-12-20 · `codex/agent-metrics`의 [016A](tasks/016a-passage-review.md) 커밋 `4a0a61f`를 기준으로 [016B 출처별 제안·결정·영향 검토](tasks/016b-proposal-review.md)를 구현했다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
 
-**다음 개발 작업은 [016B 출처별 제안·결정·영향 검토](tasks/016b-proposal-review.md)다.** [에이전트 개선 계획](AGENT_ROADMAP.md)은 소설·설정집·게임에 공통으로 적용한다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 별도 이관 사례다. 출처별 다중 제안 검토, 선택 통합과 실제 자료 이관은 아직 구현하지 않았다.
+**다음 개발 작업은 [016C 선택·보류·재작업과 통합 후보 생성](tasks/016c-selective-integration.md)이다.** [에이전트 개선 계획](AGENT_ROADMAP.md)은 소설·설정집·게임에 공통으로 적용한다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 별도 이관 사례다. 선택 통합과 실제 자료 이관은 아직 구현하지 않았다.
 
 ## 지원 범위
 
@@ -23,9 +23,11 @@
 | [015D 근거 선별](tasks/015d-evidence-selection.md) | `knowledge.search`에서 장면·설정집·게임별 필수 근거와 일반 관련 자료를 나눠 반환한다. 출처와 선택 이유는 열람 내역과 따로 기록한다. |
 | [015E 검증과 재개](tasks/015e-validation-resume.md) | 작가는 전체 검증의 요약과 상세 페이지를 조회하고 `context.coverage`로 문서별 열람·미열람 구간을 확인한다. 체크포인트에서 같은 출처의 유효한 열람 기록을 복원한다. |
 | [016A 장문 열람과 구간 선택](tasks/016a-passage-review.md) | 목차에서 제목으로 이동해 저장된 초안의 구간을 지정한다. 실행별 작업본 열람 범위, 실행 직전 초안과 제안 원문을 비교한다. |
+| [016B 출처별 제안·결정·영향 검토](tasks/016b-proposal-review.md) | 고정 출처로 제안을 좁히고 개별 본문·속성·채택 가정 진단·역참조와 검토 결정을 확인한다. 현재 초안을 바꾸지 않고 해당 리비전에 검토 기록을 남긴다. |
 
 ## 검증 근거와 남은 한계
 
+- [016B 검증](tasks/016b-proposal-review.md#검증과-한계)에서 소설·게임의 미채택 대안과 수정 요청을 고정 리비전별로 확인했다. 과거 작업에 명시적 출처가 없으면 미확인으로 표시한다. 선택 통합은 아직 지원하지 않는다.
 - [016A 검증](tasks/016a-passage-review.md#검증)에서 이모지와 CRLF를 포함한 선택, 편집 뒤 재선택, 비교 원문과 사용자 입력 보존을 확인했다. Chrome 회귀 시험 5건을 통과했다. 비교용 커밋이 없는 과거 실행은 구간 비교를 지원하지 않는다.
 - [015E 합성 비교](tasks/015e-validation-resume.md#합성-비교)에서 문서 100개의 검증 응답은 전체 154,144바이트, 요약 1,981바이트였다. 실행기 교체 후 변경된 초안은 다시 읽고, 이전에 읽은 원문은 지문을 대조해 복원했다. 추가 호출로 지연이 늘 수 있다. 실제 공급자 토큰·승인 비용은 미검증이다.
 - [015D 합성 비교](tasks/015d-evidence-selection.md#합성-비교)에서 필수 근거 13개를 선별하고 다시 읽어 지문을 확인했다. 일반 관련 자료 5개가 모두 상위 10개에 포함됐다. 독자·인물 관점의 비공개 자료 노출은 발견되지 않았다. 세 사례 모두 기존 검색보다 응답 바이트가 늘었다. 전체 작업 비용은 미검증이다.

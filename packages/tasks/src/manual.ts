@@ -1,3 +1,4 @@
+import { proposalRows, inspectProposal, reviewSnapshot } from './proposal-review.js';
 import { canonicalJson } from '../../domain/src/canonical.js';
 import { analyzeProject } from '../../domain/src/analysis.js';
 import type { ProjectSnapshot, SourceFile } from '../../domain/src/model.js';
@@ -79,7 +80,14 @@ export class ManualService {
   async inspect(runId: string, baselineId?: string) {
     const { run } = await this.tasks.run(runId), snapshot = await this.tasks.project(runId), task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`), baseline = baselineId ?? task.base.baseline_id;
     const editor = snapshot.files.get(`tasks/${run.taskId}/working/ui-editor.json`);
-    return { integrated: await this.integrated(run.registrationId, run.taskId, snapshot), editor: { text: editor?.text ?? '', digest: editor?.digest ?? null }, run, snapshot: snapshot.fingerprint, task, baselines: [...snapshot.baselines.values()].map(value => value.value), proposals: [...snapshot.documents].filter(([path]) => path.startsWith(`tasks/${task.id}/proposals/`)).map(([, value]) => value as Proposal), reviews: [...snapshot.documents].filter(([path]) => path.startsWith('reviews/')).map(([, value]) => value as Review), analysis: analysisOf(snapshot, baseline) };
+    const proposals = [...snapshot.documents.keys()].filter(path => path.startsWith(`tasks/${task.id}/proposals/`)).map(path => rawObject<Proposal>(snapshot.files, path));
+    return { reviewSnapshot: reviewSnapshot(snapshot, task.id), proposalRows: proposalRows(snapshot, proposals), integrated: await this.integrated(run.registrationId, run.taskId, snapshot), editor: { text: editor?.text ?? '', digest: editor?.digest ?? null }, run, snapshot: snapshot.fingerprint, task, baselines: [...snapshot.baselines.values()].map(value => value.value), proposals, reviews: [...snapshot.documents].filter(([path]) => path.startsWith('reviews/')).map(([, value]) => value as Review), analysis: analysisOf(snapshot, baseline) };
+  }
+  async proposal(runId: string, proposalId: string, query: { snapshot: string; change: number; baselineId: string; parent?: number }) {
+    const { run } = await this.tasks.run(runId);
+    const snapshot = await this.tasks.project(runId);
+    if (reviewSnapshot(snapshot, run.taskId) !== query.snapshot) throw fileFailure('BASE_CHANGED', 'Refresh the proposal list', 'project.yaml');
+    return inspectProposal(snapshot, run.taskId, proposalId, query, analysisOf);
   }
   async executeAgentBatch(runId: string, request: BatchRequest, binding: BatchBinding, agentId: NonNullable<Checkpoint['provider_hint']>['type'], images: AgentImage[][]): Promise<BatchResult> {
     const { requestId, expectedSnapshot, items } = request;

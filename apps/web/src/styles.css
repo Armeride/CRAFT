@@ -528,3 +528,15 @@ dialog::backdrop{background:#0c1b1655;backdrop-filter:blur(3px)}
 .passage-review pre,.agent-panel .passage-quote{max-height:42dvh;overflow:auto;white-space:pre-wrap}
 .agent-panel .passage-quote{max-height:9em}
 .passage-review mark{color:var(--surface);background:var(--accent)}
+
+.proposal-review{margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.proposal-review h3{margin:0}
+.proposal-review label{display:grid;gap:6px;margin:12px 0;font-size:12px}
+.proposal-review select{min-width:0;width:100%}
+.proposal-review details{border-top:1px solid var(--line);padding:12px 0;font-size:13px;line-height:1.65}
+.proposal-review summary{cursor:pointer;font-weight:600}
+.proposal-review pre{max-height:35vh;margin:8px 0;tab-size:2}
+.proposal-review li{margin:6px 0}
+.proposal-review ul{padding-left:18px}
+.proposal-review code{white-space:pre-wrap;overflow-wrap:anywhere}
+.proposal-review .modal-controls{flex-wrap:wrap}

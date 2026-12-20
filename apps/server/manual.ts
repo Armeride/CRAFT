@@ -16,6 +16,23 @@ const command = { oneOf: [
 export async function registerManualRoutes(app: FastifyInstance, options: Options) {
   const service = new ManualService(options.appData), tasks = new TaskService(options.appData), integrations = new IntegrationService(options.appData);
   async function authorizeRun(id: string) { const { run } = await tasks.run(id); options.authorize(run.registrationId); return run; }
+  const index = { type: 'string', pattern: '^(?:0|[1-9][0-9]{0,6})$' };
+  app.get<{
+    Params: { id: string; proposalId: string };
+    Querystring: { snapshot: string; baselineId: string; change: string; parent?: string };
+  }>('/api/runs/:id/proposals/:proposalId', {
+    schema: {
+      params: { ...params, required: ['id', 'proposalId'], properties: { id: identifier, proposalId: identifier } },
+      querystring: { type: 'object', additionalProperties: false, required: ['snapshot', 'baselineId', 'change'],
+        properties: { snapshot: digest, baselineId: identifier, change: index, parent: index } },
+    },
+  }, async request => {
+    const run = await authorizeRun(request.params.id);
+    const { snapshot, baselineId, change, parent } = request.query;
+    return service.proposal(run.runId, request.params.proposalId, {
+      snapshot, baselineId, change: Number(change), ...(parent === undefined ? {} : { parent: Number(parent) }),
+    });
+  });
   app.put<{ Params: { id: string }; Body: { text: string; expectedDigest: string | null } }>('/api/runs/:id/editor', { schema: { params, body: { type: 'object', additionalProperties: false, required: ['text', 'expectedDigest'], properties: { text: { type: 'string', maxLength: 400000 }, expectedDigest: { anyOf: [digest, { type: 'null' }] } } } } }, async request => { const run = await authorizeRun(request.params.id); await tasks.saveDraft(run.runId, 'ui-editor.json', request.body.text, request.body.expectedDigest); const value = await service.inspect(run.runId); return value.editor; });
   app.get<{ Params: { id: string }; Querystring: { baselineId?: string } }>('/api/runs/:id/manual', { schema: { params, querystring: { type: 'object', additionalProperties: false, properties: { baselineId: identifier } } } }, async request => { await authorizeRun(request.params.id); return service.inspect(request.params.id, request.query.baselineId); });
   app.post<{ Params: { id: string }; Body: { expectedSnapshot: string; requestId: string; command: ManualCommand } }>('/api/runs/:id/manual', { schema: { params, body: { type: 'object', additionalProperties: false, required: ['expectedSnapshot', 'requestId', 'command'], properties: { expectedSnapshot: digest, requestId: uuid, command } } } }, async request => { const run = await authorizeRun(request.params.id); await tasks.assertExecutionIdle(run.runId); const result = await service.execute(run.runId, request.body.expectedSnapshot, request.body.requestId, request.body.command); await options.changed?.(run.registrationId, 'task.changed', run.runId); return result; });

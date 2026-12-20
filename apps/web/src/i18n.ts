@@ -1,12 +1,41 @@
-import { uiKo, uiEn } from './copy.js';
-import { manualKo, manualEn } from './manual-copy.js';
-import { domainKo, domainEn } from './domain-copy.js';
-import { phase7Ko, phase7En } from './phase7-copy.js';
-import { agentKo, agentEn } from './agent-copy.js';
+import { uiKo } from './copy.js';
+import { manualKo } from './manual-copy.js';
+import { domainKo } from './domain-copy.js';
+import { phase7Ko } from './phase7-copy.js';
+import { agentKo } from './agent-copy.js';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 export const ko = {
+  'proposal.title': '출처별 제안 검토',
+  'proposal.source': '출처 필터',
+  'proposal.all': '모든 출처',
+  'proposal.unknown': '출처 미확인',
+  'proposal.choose': '검토할 제안',
+  'proposal.open': '제안 선택',
+  'proposal.add': '리비전 추가',
+  'proposal.select': '채택 기록',
+  'proposal.parent': '부모 리비전',
+  'proposal.input': '입력 원문',
+  'proposal.pins': '고정 출처와 참조',
+  'proposal.body': '제안 본문',
+  'proposal.before': '부모 본문',
+  'proposal.fields': '속성 변경 전후',
+  'proposal.check': '이 리비전을 채택할 경우',
+  'proposal.impact': '역참조와 영향 경로',
+  'proposal.history': '사용자 결정 이력',
+  'proposal.record': '이 제안에 검토 기록',
+  'proposal.decision': '검토 결과',
+  'proposal.current': '입력 일치',
+  'proposal.old': '재확인 필요',
+  'proposal.none': '기록 없음',
+  'proposal.new': '부모가 없는 첫 리비전입니다.',
+  'proposal.other': '기타 리비전·시퀀스',
+  'proposal.hint': '제안을 열어도 편집 중인 본문과 속성은 유지됩니다. 검토 기록은 채택과 통합을 변경하지 않습니다.',
+  'relation.replaces': '대체',
+  'proposal.blocking': '차단 전파',
+  'proposal.advisory': '참고 전파',
+  'proposal.noPropagation': '전파 없음',
   'passage.raw': 'Markdown 원문', 'passage.outline': '목차', 'passage.pin': '선택 구간으로 요청',
   'passage.hint': '저장된 초안에서 수정할 부분을 드래그하거나 Shift와 방향키로 선택하세요.',
   'passage.range': '코드 포인트 [{{start}}, {{end}})', 'passage.clear': '구간 해제',
@@ -34,34 +63,21 @@ export const ko = {
   'freshness.fresh': '원본과 동기화됨', 'freshness.stale': '원본이 변경됨', 'freshness.invalid_source': '원본 확인 필요', 'freshness.rebuilding': '색인 갱신 중',
   'errors.AUTH_REQUIRED': '세션이 만료되었습니다. 화면을 새로 고쳐 주세요.', 'errors.BASE_CHANGED': '기준 자료가 바뀌었습니다. 다시 불러온 뒤 확인하세요.', 'errors.SOURCE_CHANGED': '조회 중 자료가 바뀌었습니다. 다시 시도하세요.', 'errors.FILE_CHANGED_EXTERNALLY': '다른 곳에서 초안을 수정했습니다. 현재 입력은 유지되며 덮어쓰지 않았습니다.', 'errors.WORKTREE_BUSY': '다른 작업이 진행 중입니다. 잠시 뒤 다시 시도하세요.', 'errors.CONTEXT_FORBIDDEN': '이 작업 공간에 접근할 수 없습니다.', 'errors.PROJECT_NOT_READY': '이 프로젝트는 현재 열 수 없습니다. Git과 파일 검증 상태를 확인하세요.', 'errors.REQUEST_INVALID': '입력 형식을 확인해 주세요.', 'errors.REQUEST_FAILED': '요청을 처리하지 못했습니다. 입력과 프로젝트 상태를 확인하세요.',
 } as const;
-export const en: Record<keyof typeof ko, string> = {
-  'passage.raw': 'Markdown source', 'passage.outline': 'Contents', 'passage.pin': 'Request selected edit',
-  'passage.hint': 'Select text in the saved draft by dragging or using Shift and the arrow keys.',
-  'passage.range': 'Code points [{{start}}, {{end}})', 'passage.clear': 'Clear selection',
-  'passage.stale': 'The draft changed. Check the excerpt below and select it again in the current draft.',
-  'passage.compare': 'Compare passage', 'passage.before': 'Draft before run', 'passage.after': 'Proposal source',
-  'passage.read': 'Read ranges in working files', 'passage.unread': 'Unread', 'passage.missing': 'Required evidence to check ({{count}})',
-  ...uiEn, ...manualEn, ...agentEn, ...phase7En, ...domainEn,
-  'app.workspace': 'Creative workspace', 'app.preview': 'UI draft 03', 'app.local': 'Local workspace',
-  'nav.library': 'LIBRARY', 'nav.all': 'All elements', 'nav.world': 'World & setting', 'nav.changes': 'Events & changes', 'nav.scenarios': 'Rules & assumptions', 'nav.work': 'WORK', 'nav.tasks': 'Working drafts', 'nav.diagnostics': 'Needs attention',
-  'project.open': 'Open project', 'project.select': 'Select project', 'project.example': 'Example project', 'project.dialog': 'Open a local project', 'project.path': 'Git project folder', 'project.pathHint': 'Enter the full path to a Git repository containing project.yaml.', 'project.opening': 'Opening project…',
-  'baseline.label': 'Baseline', 'baseline.selected': 'Selected', 'baseline.unselected': 'Unselected draft',
-  'search.label': 'Search project', 'search.placeholder': 'Search names or content…', 'search.submit': 'Search', 'search.clear': 'Clear search', 'search.results': 'Search results', 'search.none': 'No matching elements.', 'search.hint': 'Use an exact short name, or at least 3 characters for content search.',
-  'list.empty': 'No elements in this section yet.', 'items_one': '{{count, number}} element', 'items_other': '{{count, number}} elements',
-  'doc.content': 'Content', 'doc.references': 'References & impact', 'doc.revisions': 'Revisions', 'doc.empty': 'Select an element on the left.', 'doc.properties': 'Recorded initial state', 'doc.propertiesHint': 'These are values in the definition. Evaluated condition results are not available yet.', 'doc.field': 'Field', 'doc.value': 'Value', 'doc.unknown': 'Unrecorded', 'doc.tick': 'World time {{tick, number}}', 'doc.condition': 'Transition definition', 'doc.scenario': 'Hypothetical inputs', 'doc.occurrence': 'Occurrence record', 'doc.definition': 'State definition', 'doc.source': 'Source details', 'doc.noBody': 'No content has been written yet.',
-  'inspector.title': 'Document context', 'inspector.links': 'Linked elements', 'inspector.impact': 'Affected elements', 'inspector.noLinks': 'No linked elements.', 'inspector.noImpact': 'No elements reference this one in the current baseline.', 'inspector.details': 'Document details', 'inspector.status': 'Direct status', 'inspector.scope': 'Scope', 'inspector.allScope': 'Shared', 'inspector.created': 'Created', 'inspector.checks': 'Review status', 'inspector.needsReview': 'User review needed', 'inspector.reviewed': 'Valid review recorded', 'inspector.blockers': 'Check dependency paths', 'inspector.directHint': 'Direct status and diagnostics derived from dependencies are separate.',
-  'refs.outgoing': 'Elements referenced here', 'refs.incoming': 'Elements that reference this', 'refs.path': 'Cause path', 'refs.truncated': 'The display limit was reached.',
-  'relation.depends_on': 'Depends on', 'relation.related_to': 'Related to', 'relation.cites': 'Cites', 'relation.evidence': 'Evidence', 'relation.compares': 'Compares', 'relation.contradicts': 'Contradicts', 'relation.supersedes': 'Supersedes',
-  'status.draft': 'Draft', 'status.discussing': 'Discussing', 'status.in_review': 'In review', 'status.approved': 'Approved', 'status.deprecated': 'Deprecated',
-  'kind.location': 'Location', 'kind.item': 'Item', 'kind.document': 'Document', 'kind.world.fact': 'Setting', 'kind.narrative.character': 'Character', 'kind.narrative.scene': 'Scene', 'kind.narrative.state_event': 'State event', 'kind.state_model.definition': 'State definition', 'kind.state_model.transition': 'Transition rule', 'kind.state_model.occurrence': 'Occurrence', 'kind.state_model.scenario': 'Scenario', 'kind.game.system': 'Game rule', 'kind.game.item': 'Item', 'kind.other': 'Element',
-  'revisions.title': 'Element revisions', 'revisions.hint': 'The baseline selection stays fixed. You can inspect other revisions separately.', 'revisions.compare': 'Compare with selected', 'revisions.diff': 'Difference from selected', 'revisions.added': 'Added content', 'revisions.removed': 'Previous content', 'revisions.metadata': 'Changed properties', 'revisions.same': 'No changes to the content.', 'revisions.parent': 'Parents: {{parents}}',
-  'diagnostics.title': 'Needs attention', 'diagnostics.subtitle': 'Check dependencies and review records for the current baseline.', 'diagnostics.count_one': '{{count, number}} item to check', 'diagnostics.count_other': '{{count, number}} items to check', 'diagnostics.empty': 'No items need attention in this baseline.', 'diagnostics.blocking': 'Before approval', 'diagnostics.advisory': 'Advisory', 'diagnostics.details': 'Diagnostic evidence',
-  'diagnostic.APPROVAL_STATUS_REQUIRED': 'This element has not been approved yet.', 'diagnostic.REVIEW_REQUIRED': 'A user review of the current content and inputs is required.', 'diagnostic.UNRESOLVED_DEPENDENCY': 'This element depends on unresolved material. Check the cause path.', 'diagnostic.ADVISORY_DEPENDENCY': 'An advisory dependency needs attention.', 'diagnostic.BASELINE_DEPENDENCY_MISMATCH': 'An applied reference differs from the baseline selection.', 'diagnostic.BLOCKING_DEPENDENCY_CYCLE': 'Applied dependencies form a cycle.', 'diagnostic.NEW_APPROVED_REVISION': 'A new approved revision is available.', 'diagnostic.NEW_REVISION': 'A new descendant revision is available.', 'diagnostic.DIVERGENT_REVISIONS': 'Review the diverging revisions.', 'diagnostic.SCOPE_MISMATCH': 'The scopes do not match.', 'diagnostic.generic': 'A diagnostic needs attention: {{code}}',
-  'draft.title': 'Working draft', 'draft.subtitle': 'Develop your ideas in a separate workspace.', 'draft.goal': 'Goal for this task', 'draft.goalDefault': 'Develop the setting for “{{title}}”', 'draft.save': 'Save draft', 'draft.saving': 'Saving…', 'draft.saved': 'Saved to local working files', 'draft.unsaved': 'Unsaved changes', 'draft.editor': 'Draft content', 'draft.restore': 'Open previous working draft',
-  'common.cancel': 'Cancel', 'common.close': 'Close', 'common.loading': 'Loading material…', 'common.refresh': 'Refresh', 'common.empty': 'No material to display.', 'common.details': 'Show details', 'common.localOnly': 'Preserved on this computer', 'common.skip': 'Skip to content', 'common.menu': 'Navigation menu',
-  'freshness.fresh': 'In sync with source', 'freshness.stale': 'Source changed', 'freshness.invalid_source': 'Source needs checking', 'freshness.rebuilding': 'Refreshing index',
-  'errors.AUTH_REQUIRED': 'Your session expired. Refresh this page.', 'errors.BASE_CHANGED': 'The source has changed. Reload and check it again.', 'errors.SOURCE_CHANGED': 'Material changed during the query. Please retry.', 'errors.FILE_CHANGED_EXTERNALLY': 'The draft was edited elsewhere. Your input is preserved and no overwrite was made.', 'errors.WORKTREE_BUSY': 'Another operation is in progress. Please retry shortly.', 'errors.CONTEXT_FORBIDDEN': 'This workspace is not accessible.', 'errors.PROJECT_NOT_READY': 'This project cannot be opened yet. Check its Git and file validation state.', 'errors.REQUEST_INVALID': 'Check the format of your input.', 'errors.REQUEST_FAILED': 'The request could not be completed. Check the input and project state.',
-};
 export function initialLocale(saved: string | null, languages: readonly string[]): 'ko' | 'en' { if (saved === 'ko' || saved === 'en') return saved; for (const lang of languages) { const base = lang.toLowerCase().split('-')[0]; if (base === 'ko' || base === 'en') return base; } return 'ko'; }
 export const i18n = i18next.createInstance();
-export async function setupI18n(locale: 'ko' | 'en') { await i18n.use(initReactI18next).init({ lng: locale, fallbackLng: 'ko', supportedLngs: ['ko', 'en'], resources: { ko: { translation: ko }, en: { translation: en } }, keySeparator: false, interpolation: { escapeValue: false }, returnNull: false }); }
+export async function setupI18n(locale: 'ko' | 'en', loadEnglish: () => Promise<Record<keyof typeof ko, string>>) {
+  const backend = {
+    type: 'backend',
+    callbackApi: true,
+    init() { /* The catalog URL is supplied by the web entry point. */ },
+    read(language, _namespace, done) {
+      if (language !== 'en') { done(null, {}); return; }
+      void loadEnglish().then(data => { done(null, data); }, (error: unknown) => { done(error instanceof Error ? error : new Error(String(error)), false); });
+    },
+  } satisfies import('i18next').BackendModule;
+  await i18n.use(backend).use(initReactI18next).init({
+    lng: locale, fallbackLng: 'ko', supportedLngs: ['ko', 'en'],
+    resources: { ko: { translation: ko } }, partialBundledLanguages: true,
+    keySeparator: false, interpolation: { escapeValue: false }, returnNull: false,
+  });
+}

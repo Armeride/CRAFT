@@ -1,6 +1,7 @@
+import en from './en.json';
 import { describe, expect, it } from 'vitest';
 import { readFile, readdir } from 'node:fs/promises';
-import { ko, en, initialLocale, setupI18n, i18n } from './i18n.js';
+import { ko, initialLocale, setupI18n, i18n } from './i18n.js';
 const vars = (text: string) => [...text.matchAll(/{{\s*([^}, ]+)/g)].map(match => match[1]).sort();
 describe('UI locale contract', () => {
   it('keeps every catalog key and interpolation variable in both supported locales', () => {
@@ -11,7 +12,11 @@ describe('UI locale contract', () => {
     expect(initialLocale('ko', ['en-US'])).toBe('ko'); expect(initialLocale('en', ['ko-KR'])).toBe('en'); expect(initialLocale(null, ['ja', 'en-US'])).toBe('en'); expect(initialLocale('fr', ['ja'])).toBe('ko');
   });
   it('renders counts correctly without modifying inserted user text', async () => {
-    await setupI18n('en'); expect(i18n.t('items', { count: 1 })).toBe('1 element'); expect(i18n.t('items', { count: 2 })).toBe('2 elements');
+    let loads = 0;
+    await setupI18n('ko', () => { loads++; return Promise.resolve(en); });
+    expect(loads).toBe(0);
+    await i18n.changeLanguage('en');
+    expect(loads).toBe(1); expect(i18n.t('items', { count: 1 })).toBe('1 element'); expect(i18n.t('items', { count: 2 })).toBe('2 elements');
     const title = '국경 <원문> {{입력}}'; expect(i18n.t('draft.goalDefault', { title })).toContain(title);
     await i18n.changeLanguage('ko'); expect(i18n.t('items', { count: 2 })).toBe('2개 요소'); expect(i18n.t('draft.goalDefault', { title })).toContain(title);
   });

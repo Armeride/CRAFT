@@ -26,4 +26,4 @@
 
 2026-12-20 Windows에서 `npm run check:fast`, `npm run check`(Vitest 37파일 271건), `npm run check:security`, `git diff --check`를 통과했다. 기존 중첩 조건식 예외 한 건은 `npm run lint:prune`으로 정리했다. Chrome에서 구간 편집, 제한 관점, 저장·복원, 좁은 화면, 한·영 화면과 밝은·어두운 테마의 WCAG A/AA 자동 검사 등 5건을 통과했다. 모의 실행기를 사용했다.
 
-다음 작업은 [016B 출처별 제안·결정·영향 검토](016b-proposal-review.md)다. 선택 통합은 016C에서 진행한다.
+[016B](016b-proposal-review.md)에서 여러 제안의 출처와 개별 검토를 연결했다. 선택 통합은 016C에서 진행한다.
