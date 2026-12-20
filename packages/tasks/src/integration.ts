@@ -1,9 +1,11 @@
+import { selectionPlan, selectionRecords } from './integration-selection.js';
+import { readDisposition, taskProposals } from './dispositions.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canonicalJson } from '../../domain/src/canonical.js';
 import { ValidationFailure } from '../../domain/src/model.js';
 import type { ProjectSnapshot, SourceFile } from '../../domain/src/model.js';
-import type { Task, Proposal } from '../../schema/src/generated.js';
+import type { Task } from '../../schema/src/generated.js';
 import { hash, fileFailure, fingerprint, newId, captureFiles } from '../../project-fs/src/files.js';
 import { objectFile, rawObject } from '../../project-fs/src/content.js';
 import { loadCommittedProject, readCommittedFiles } from '../../project-fs/src/git-baseline.js';
@@ -31,8 +33,16 @@ import type { IntegrationRecord } from './manual-contracts.js';
 export type { IntegrationRecord } from './manual-contracts.js';
 
 const mergeConflicts = new Set(['BASELINE_DEPENDENCY_MISMATCH', 'SCOPE_MISMATCH', 'BLOCKING_DEPENDENCY_CYCLE']);
-const mergeWarnings = new Set(['NEW_REVISION', 'NEW_APPROVED_REVISION', 'DIVERGENT_REVISIONS']);
+const mergeWarnings = new Set(['BASELINE_DEPENDENCY_MISMATCH', 'NEW_REVISION', 'NEW_APPROVED_REVISION', 'DIVERGENT_REVISIONS']);
 const diagnosticIdentity = ({ code, path, pointer, params }: ReturnType<typeof analysisOf>['diagnostics'][number]) => canonicalJson([code, path, pointer, params]);
+// A newly adopted consumer must include its exact dependency. Existing consumers
+// may still pin the old revision in a working baseline and need a review notice.
+function missingDependency(issue: ReturnType<typeof analysisOf>['diagnostics'][number], target: ProjectSnapshot, baselineId: string) {
+  const entityId = issue.params['entityId'];
+  return issue.code === 'BASELINE_DEPENDENCY_MISMATCH' && typeof entityId === 'string'
+    && target.baselines.get(baselineId)?.value.selected[entityId] !== issue.params['revisionId'];
+}
+
 const schemaIdentity = (snapshot: ProjectSnapshot) => canonicalJson([snapshot.project.extensions, snapshot.documents.get('schemas/lock.json')]);
 
 async function comparisonInputs(basis: ReadonlyMap<string, SourceFile>, target: ReadonlyMap<string, SourceFile>, result: ReadonlyMap<string, SourceFile>) {
@@ -71,8 +81,11 @@ export class IntegrationService {
       if (await gitText(run.path, ['rev-parse', 'HEAD']) !== sourceCommit) throw fileFailure('BASE_CHANGED', 'Task branch moved after the preserved checkpoint', 'project.yaml');
       const source = await this.tasks.project(runId), committed = await loadCommittedProject(run.path, sourceCommit);
       if (source.fingerprint !== committed.fingerprint) throw fileFailure('CHECKPOINT_REQUIRED', 'Preserve working edits before integration review', 'project.yaml');
-      const taskPath = `tasks/${run.taskId}/task.yaml`, task = rawObject<Task>(source.files, taskPath), proposals = [...source.documents].filter(([path]) => path.startsWith(`tasks/${task.id}/proposals/`)).map(([, value]) => value as Proposal).filter(value => !task.consumed_proposals.includes(value.id));
-      if (canonicalJson(proposals.map(value => value.id).sort()) !== canonicalJson([...proposalIds].sort())) throw fileFailure('PROPOSAL_SET_CHANGED', 'Review the complete pending proposal set', taskPath);
+      const taskPath = `tasks/${run.taskId}/task.yaml`, task = rawObject<Task>(source.files, taskPath);
+      const all = taskProposals(source, task.id);
+      const proposals = all.filter(item => proposalIds.includes(item.id));
+      if (proposals.length !== proposalIds.length || proposals.some(item => task.consumed_proposals.includes(item.id) || readDisposition(source, task.id, item.id) !== 'include'))
+        throw fileFailure('PROPOSAL_SET_CHANGED', 'Refresh the selected proposals', taskPath);
       if (proposals.some(proposal => proposal.task_id !== task.id || proposal.base_commit !== task.base.commit || proposal.expected_baseline_fingerprint !== task.base.baseline_fingerprint)) throw fileFailure('PROPOSAL_BASE_MISMATCH', 'Proposal inputs do not match the preserved task basis', taskPath);
       const targetRef = run.targetRef.startsWith('refs/heads/') ? run.targetRef : 'refs/heads/' + run.targetRef;
       await runGit(registration.root, ['check-ref-format', targetRef]);
@@ -92,8 +105,14 @@ export class IntegrationService {
       if (targetTask?.consumed_proposals.some(value => proposalIds.includes(value))) throw fileFailure('PROPOSAL_ALREADY_CONSUMED', 'Proposal was already integrated', taskPath);
       const taskBaseIsCommon = task.base.commit === mergeBase || await gitText(registration.root, ['merge-base', mergeBase, task.base.commit]) === task.base.commit;
       const taskBasis = taskBaseIsCommon ? basis : (await comparisonInputs(await readCommittedFiles(registration.root, task.base.commit), targetFiles, committed.files)).basis;
-      const files = integrationChanges(basis, targetSnapshot, result, run.taskId, taskBasis);
-      const consumed: Task = { ...task, status: 'integrated', consumed_proposals: [...new Set([...task.consumed_proposals, ...proposalIds])] };
+      const consumedIds = new Set([...task.consumed_proposals, ...targetTask?.consumed_proposals ?? [], ...proposalIds]);
+      const prior = taskProposals(targetSnapshot, task.id).filter(item => targetTask?.consumed_proposals.includes(item.id));
+      const plan = selectionPlan(taskBasis, targetSnapshot, result, task, proposals, prior);
+      const selective = proposals.length !== all.length || !!targetTask;
+      const files = integrationChanges(basis, targetSnapshot, result, run.taskId, taskBasis, selective ? plan.paths : undefined);
+      if (selective) files.push(...plan.baselines);
+      const records = selective ? selectionRecords(task, targetTask, result, proposals, files, sourceCommit) : {};
+      const consumed: Task = { ...task, ...records, status: all.every(item => consumedIds.has(item.id)) ? 'integrated' : 'paused', consumed_proposals: [...consumedIds] };
       const taskIndex = files.findIndex(file => file.path === taskPath); if (taskIndex >= 0) files.splice(taskIndex, 1); files.push(objectFile(taskPath, consumed));
       const reviewId = newId('review');
       files.push(objectFile(`tasks/${run.taskId}/working/ui-integration-${id}.json`, { version: 1, review_id: reviewId, source_commit: sourceCommit, target_commit: target.commit, merge_base_commit: mergeBase, normalization: inputs.normalization ?? null, proposals: proposalIds, role: 'integration-candidate' }));
@@ -104,7 +123,7 @@ export class IntegrationService {
         const analysis = analysisOf(candidate, baselineId);
         const targetDiagnostics = new Set(targetSnapshot.baselines.has(baselineId) ? analysisOf(targetSnapshot, baselineId).diagnostics.map(diagnosticIdentity) : []);
         const incomingDiagnostics = new Set(result.baselines.has(baselineId) ? analysisOf(result, baselineId).diagnostics.map(diagnosticIdentity) : []);
-        const conflicts = analysis.diagnostics.filter(issue => mergeConflicts.has(issue.code) && !targetDiagnostics.has(diagnosticIdentity(issue)) && !incomingDiagnostics.has(diagnosticIdentity(issue)));
+        const conflicts = analysis.diagnostics.filter(issue => mergeConflicts.has(issue.code) && !targetDiagnostics.has(diagnosticIdentity(issue)) && (missingDependency(issue, targetSnapshot, baselineId) || !incomingDiagnostics.has(diagnosticIdentity(issue))));
         if (conflicts.length) throw new ValidationFailure([...fileFailure('INTEGRATION_SEMANTIC_CONFLICT', 'Combined baseline choices introduce a dependency or scope conflict', baseline.path).diagnostics, ...conflicts]);
         for (const issue of analysis.diagnostics) {
           if (mergeWarnings.has(issue.code) && !targetDiagnostics.has(diagnosticIdentity(issue))) advisories.push({ baselineId, issue });

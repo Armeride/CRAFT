@@ -481,7 +481,7 @@
       "count": 1
     },
     "sonarjs/no-unenclosed-multiline-block": {
-      "count": 11
+      "count": 10
     },
     "sonarjs/prefer-read-only-props": {
       "count": 2
@@ -1798,7 +1798,7 @@
       "count": 1
     },
     "sonarjs/no-alphabetical-sort": {
-      "count": 3
+      "count": 1
     },
     "sonarjs/no-unenclosed-multiline-block": {
       "count": 7
@@ -1826,16 +1826,16 @@
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
     },
     "sonarjs/no-unenclosed-multiline-block": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/unused-import": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/tasks/src/projects.ts": {

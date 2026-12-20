@@ -57,6 +57,11 @@ test('browse sibling proposals without replacing the editor and recover the chos
   await expect(page.getByText('속성 초안 저장됨', { exact: true })).toBeVisible();
   await chooser.selectOption(first);
   await expect(panel.locator('article li strong')).toHaveText('수정 요청');
+  await button('통합 diff 준비').click();
+  await expect(page.getByText(/같은 원문의 대안 중 하나를 선택하세요/)).toBeVisible({ timeout: 30000 });
+  const disposition = page.getByRole('combobox', { name: /둘째 대안 · proposal_/ });
+  await disposition.selectOption('rework');
+  await expect(disposition).toHaveValue('rework', { timeout: 30000 });
   await page.locator('.topbar').getByRole('button', { name: '설정', exact: true }).click();
   await page.getByRole('combobox', { name: '인터페이스 언어' }).selectOption('en');
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
@@ -69,4 +74,14 @@ test('browse sibling proposals without replacing the editor and recover the chos
   await expect(panel.getByRole('combobox', { name: 'Proposal to inspect' })).toHaveValue(first);
   await expect(panel.locator('article')).toContainText('Inputs match');
   await expect(page.getByRole('textbox', { name: 'Draft content' })).toHaveValue('보존할 사용자 수정');
+  await expect(disposition).toHaveValue('rework');
+  await button('Prepare integration diff').click();
+  const diff = page.getByLabel('Actual integration diff', { exact: true });
+  await expect(diff).toContainText('첫째 본문', { timeout: 30000 });
+  await expect(diff).not.toContainText('둘째 본문');
+  await expect(diff).not.toContainText('편집 중 제목');
+  await expect(diff).not.toContainText('보존할 사용자 수정');
+  await disposition.selectOption('hold');
+  await expect(disposition).toHaveValue('hold', { timeout: 30000 });
+  await expect(diff).toHaveCount(0);
 });

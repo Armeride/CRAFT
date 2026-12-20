@@ -1,3 +1,4 @@
+import { dispositionPath, readDisposition, taskProposals } from './dispositions.js';
 import { proposalRows, inspectProposal, reviewSnapshot } from './proposal-review.js';
 import { canonicalJson } from '../../domain/src/canonical.js';
 import { analyzeProject } from '../../domain/src/analysis.js';
@@ -26,6 +27,11 @@ interface AgentImage { source: SourceFile; alt: string }
 
 function commandFiles(snapshot: ProjectSnapshot, task: Task, command: ManualCommand, agentId?: string, images: readonly AgentImage[] = [], allocated?: { entity_id: string; revision_id: string }): { files: SourceFile[]; result: ManualResult } {
   const files: SourceFile[] = [];
+  if (command.type === 'disposition') {
+    const { proposalId, disposition } = command;
+    if (!snapshot.files.has(`tasks/${task.id}/proposals/${proposalId}.yaml`)) throw fileFailure('PROPOSAL_SET_CHANGED', 'Unknown proposal', 'project.yaml');
+    return { files: [objectFile(dispositionPath(task.id, proposalId), { version: 1, disposition })], result: { proposalId } };
+  }
   if (command.type === 'revision') {
     const input = command.value, entityId = input.entityId ?? allocated?.entity_id ?? newId('ent'), revisionId = allocated?.revision_id ?? newId('rev'), entity = snapshot.entities.get(entityId), parent = input.parentRevision ? entity?.revisions.get(input.parentRevision) : undefined;
     if (input.entityId && (!entity || !parent?.writable)) throw fileFailure('REVISION_NOT_FOUND', 'Editable source revision is required', 'project.yaml');
@@ -71,17 +77,30 @@ function commandFiles(snapshot: ProjectSnapshot, task: Task, command: ManualComm
 export class ManualService {
   readonly tasks: TaskService;
   constructor(readonly appData: string) { this.tasks = new TaskService(appData); }
-  private async integrated(registrationId: string, taskId: string, snapshot: ProjectSnapshot): Promise<boolean> {
-    const proposals = [...snapshot.documents].filter(([path]) => path.startsWith(`tasks/${taskId}/proposals/`)).map(([, value]) => value as Proposal);
-    if (!proposals.length) return false;
-    const registration = await getRegistration(this.appData, registrationId), target = await loadCommittedProject(registration.root, 'HEAD'), path = `tasks/${taskId}/task.yaml`;
-    if (!target.files.has(path)) return false; const task = rawObject<Task>(target.files, path); return proposals.every(proposal => task.consumed_proposals.includes(proposal.id));
+  private async consumed(registrationId: string, task: Task, proposals: Proposal[]) {
+    const ids = new Set(task.consumed_proposals);
+    if (proposals.length) {
+      const registration = await getRegistration(this.appData, registrationId);
+      const target = await loadCommittedProject(registration.root, 'HEAD');
+      const path = `tasks/${task.id}/task.yaml`;
+      if (target.files.has(path)) for (const id of rawObject<Task>(target.files, path).consumed_proposals) ids.add(id);
+    }
+    return ids;
+  }
+  private async assertPending(registrationId: string, task: Task, snapshot: ProjectSnapshot, proposalId?: string) {
+    const proposals = taskProposals(snapshot, task.id);
+    const consumed = await this.consumed(registrationId, task, proposals);
+    if (proposalId && consumed.has(proposalId)) throw fileFailure('PROPOSAL_ALREADY_CONSUMED', 'Proposal was already integrated', 'project.yaml');
+    if (proposals.length && proposals.every(item => consumed.has(item.id))) throw fileFailure('TASK_ALREADY_INTEGRATED', 'Start a new task for further changes', 'project.yaml');
   }
   async inspect(runId: string, baselineId?: string) {
     const { run } = await this.tasks.run(runId), snapshot = await this.tasks.project(runId), task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`), baseline = baselineId ?? task.base.baseline_id;
     const editor = snapshot.files.get(`tasks/${run.taskId}/working/ui-editor.json`);
-    const proposals = [...snapshot.documents.keys()].filter(path => path.startsWith(`tasks/${task.id}/proposals/`)).map(path => rawObject<Proposal>(snapshot.files, path));
-    return { reviewSnapshot: reviewSnapshot(snapshot, task.id), proposalRows: proposalRows(snapshot, proposals), integrated: await this.integrated(run.registrationId, run.taskId, snapshot), editor: { text: editor?.text ?? '', digest: editor?.digest ?? null }, run, snapshot: snapshot.fingerprint, task, baselines: [...snapshot.baselines.values()].map(value => value.value), proposals, reviews: [...snapshot.documents].filter(([path]) => path.startsWith('reviews/')).map(([, value]) => value as Review), analysis: analysisOf(snapshot, baseline) };
+    const proposals = taskProposals(snapshot, task.id);
+    const consumed = await this.consumed(run.registrationId, task, proposals);
+    const dispositions: ManualInspection['dispositions'] = {};
+    for (const { id } of proposals) dispositions[id] = consumed.has(id) ? 'integrated' : readDisposition(snapshot, task.id, id);
+    return { reviewSnapshot: reviewSnapshot(snapshot, task.id), proposalRows: proposalRows(snapshot, proposals), dispositions, integrated: proposals.length > 0 && proposals.every(item => consumed.has(item.id)), editor: { text: editor?.text ?? '', digest: editor?.digest ?? null }, run, snapshot: snapshot.fingerprint, task, baselines: [...snapshot.baselines.values()].map(value => value.value), proposals, reviews: [...snapshot.documents].filter(([path]) => path.startsWith('reviews/')).map(([, value]) => value as Review), analysis: analysisOf(snapshot, baseline) };
   }
   async proposal(runId: string, proposalId: string, query: { snapshot: string; change: number; baselineId: string; parent?: number }) {
     const { run } = await this.tasks.run(runId);
@@ -103,8 +122,8 @@ export class ManualService {
         return { files: [], result: saved.result };
       }
       if (snapshot.fingerprint !== expectedSnapshot) throw fileFailure('BASE_CHANGED', 'Stale batch snapshot', 'project.yaml');
-      if (await this.integrated(run.registrationId, run.taskId, snapshot)) throw fileFailure('TASK_ALREADY_INTEGRATED', 'Task was integrated', 'project.yaml');
       const task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`);
+      await this.assertPending(run.registrationId, task, snapshot);
       const batch = planBatch(snapshot, binding, items, images, (value, attachments, ids) =>
         commandFiles(snapshot, task, { type: 'revision', value }, agentId, attachments, ids));
       return { files: [...batch.files, objectFile(path, { version: 1, digest, result: batch.result })], result: batch.result };
@@ -133,8 +152,10 @@ export class ManualService {
     return this.tasks.edit(runId, expectedSnapshot, async (snapshot, run) => {
       const path = `tasks/${run.taskId}/working/ui-operation-${requestId}.json`, existing = snapshot.files.get(path);
       if (existing) { const record = rawObject<{ version: number; digest: string; result: ManualResult }>(snapshot.files, path); if (record.version !== 1 || record.digest !== digest) throw fileFailure('REQUEST_ID_REUSED', 'Request identity has different content', path); return { files: [], result: record.result }; }
-      if (await this.integrated(run.registrationId, run.taskId, snapshot)) throw fileFailure('TASK_ALREADY_INTEGRATED', 'Start a new task for further changes', 'project.yaml');
-      const task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`), value = commandFiles(snapshot, task, build(snapshot, task), agentId, images);
+      const task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`);
+      const command = build(snapshot, task);
+      await this.assertPending(run.registrationId, task, snapshot, command.type === 'disposition' ? command.proposalId : undefined);
+      const value = commandFiles(snapshot, task, command, agentId, images);
       prepareChanges(snapshot, { expectedSnapshot: snapshot.fingerprint, changes: value.files.map(file => ({ path: file.path, expectedDigest: snapshot.files.get(file.path)?.digest ?? null, content: file.text ?? Buffer.from(file.contentBase64, 'base64') })) });
       return { files: [...value.files, objectFile(path, { version: 1, digest, result: value.result })], result: value.result };
     }, agentId);

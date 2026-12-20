@@ -42,7 +42,7 @@ function mergeFile(file: SourceFile, basis: ProjectSnapshot, target: ProjectSnap
   return merged.digest === current.digest ? [] : [merged];
 }
 
-export function integrationChanges(basis: ProjectSnapshot, target: ProjectSnapshot, result: ProjectSnapshot, taskId: string, taskBasis = basis): SourceFile[] {
+export function integrationChanges(basis: ProjectSnapshot, target: ProjectSnapshot, result: ProjectSnapshot, taskId: string, taskBasis = basis, selectedPaths?: ReadonlySet<string>): SourceFile[] {
   const immutable = [...checkImmutability(basis, target), ...checkImmutability(basis, result)];
   if (immutable.length) throw new ValidationFailure(immutable);
   const includedAssets = new Set([...result.entities.values()].flatMap(entity => [...entity.revisions.values()].flatMap(revision => imageReferences(revision.body).map(image => image.path))));
@@ -53,6 +53,7 @@ export function integrationChanges(basis: ProjectSnapshot, target: ProjectSnapsh
     const isAsset = managedAssetPattern.test(path);
     if (isAsset && !includedAssets.has(path)) return [];
     if (!isAsset && !/^(?:entities|baselines|reviews)\//.test(path) && !path.startsWith(`tasks/${taskId}/`)) throw fileFailure('WRITE_SCOPE_FORBIDDEN', 'Result contains unrelated project changes', path);
+    if (selectedPaths && !selectedPaths.has(path)) return [];
     return mergeFile(file, taskBasis, target, result);
   });
 }

@@ -129,6 +129,7 @@ details summary{cursor:pointer;line-height:1.8;font-size:.85em;color:var(--muted
 .manual-workspace input,.manual-workspace select,.manual-workspace textarea,.library-panel input:not([type=checkbox]),.library-panel textarea,.new-manual-task input{width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:9px;font:inherit}
 .manual-workspace textarea,.library-panel textarea{min-height:110px;font-family:var(--mono);font-size:12px;resize:vertical}
 .manual-fields{min-width:0;border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.manual-fields label,.manual-workspace [role=status]{overflow-wrap:anywhere}
 .manual-fields legend{padding:0 8px;font-weight:600}
 .manual-json,.manual-fields>.helper-text{grid-column:1/-1}
 .manual-json textarea{min-height:150px}

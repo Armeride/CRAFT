@@ -162,18 +162,26 @@ test("model-free instruction streams into the working document, stays an unselec
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
   expect(accessibility.violations).toEqual([]);
+  // The manual revision and the agent draft have the same parent.
+  const alternative = page.getByRole("combobox", { name: /^국경 지역 · proposal_/ });
+  await alternative.selectOption("hold");
+  await expect(alternative).toHaveValue("hold", { timeout: 30000 });
   await page
     .getByRole("button", { name: "통합 diff 준비", exact: true })
     .click();
   await expect(
     page.getByLabel("실제 통합 diff", { exact: true }),
   ).toContainText(instruction, { timeout: 30000 });
+  await expect(page.locator(".integration-review")).toContainText("적용 참조가 현재 채택 기준의 리비전과 다릅니다.");
   await page
     .getByRole("button", { name: "diff를 확인했고 통합 승인", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "통합 완료", exact: true }),
   ).toBeDisabled({ timeout: 30000 });
+  await expect(alternative).toHaveValue("hold");
+  await expect(page.getByRole("combobox", { name: /^검토한 국경 규칙 .* · proposal_/ })).toHaveValue("integrated");
+  await expect(page.getByRole("button", { name: "새 리비전 만들기", exact: true })).toBeEnabled();
   await page
     .locator(".sidebar")
     .getByRole("button", { name: /^모든 요소/ })

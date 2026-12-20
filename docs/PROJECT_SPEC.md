@@ -8,7 +8,7 @@
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
 - 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
 - [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
-- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~016B의 검증 범위를 확인한다. 016C 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~016C의 검증 범위를 확인한다. 016D 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
 
 ### 주요 절 바로가기
 
@@ -851,7 +851,7 @@ proposal은 의도 레코드이며 Git diff 자체를 대체하지 않는다. �
 
 ### 10.4 통합 절차
 
-현재 [통합 서비스](../packages/tasks/src/integration.ts)는 작업의 미처리 제안 전체를 검토 대상으로 요구한다. 묶음 제안의 개별 리비전을 확인하는 것과 통합할 제안만 선택하는 것은 별개다. 보류 항목을 제외해 후보를 다시 만드는 기능은 [016C 계획](AGENT_ROADMAP.md)에서 다룬다.
+사용자가 제안별로 통합 선택·보류·재작업을 기록하면 작업 브랜치의 체크포인트에 보존한다. [통합 서비스](../packages/tasks/src/integration.ts)는 미처리 제안 중 요청한 항목을 검사한다. [ADR-024](adr/024-selective-integration.md)에 따라 부분 통합에서는 대상 커밋에 선택한 변경과 필요한 파일만 더한다. 작업 브랜치의 초안과 보류 자료는 그 브랜치에서 재개한다. 대상 작업의 `consumed_proposals`에는 반영한 제안 ID를 누적한다.
 
 1. 작업 결과·체크포인트를 커밋해 보존한다.
 2. 대상 브랜치의 현재 head를 다시 읽는다.

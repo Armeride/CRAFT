@@ -172,4 +172,29 @@ describe('manual revision, review and integration workflow', () => {
     const selected = (await loadProject(f.root)).baselines.get('baseline_main')?.value.selected;
     expect(selected).toMatchObject({ ...baseline.value.selected, [proposal.entityId]: proposal.revisionId });
   }, 90_000);
+
+  it('requires pinned proposal inputs and baseline dependencies, while allowing unselected citations', async () => {
+    const f = await setup(), { runId } = f.run;
+    const input = { title: 'Dependency', status: 'draft' as const, scope: {}, extensions: {}, tags: [], body: 'New text', baselineId: 'baseline_main' };
+    async function add(title: string, references: Reference[], select: boolean) {
+      const result = await f.service.execute(runId, (await f.service.tasks.project(runId)).fingerprint, randomUUID(),
+        { type: 'revision', value: { ...input, title, references, select } });
+      if (!result.entityId || !result.revisionId || !result.proposalId) throw Error('Missing revision');
+      return { id: result.proposalId, target: { entity_id: result.entityId, revision_id: result.revisionId } };
+    }
+    const source = await add('Pinned source', [], false);
+    const reference: Reference = { reference_id: 'ref_input', relation: 'depends_on', propagation: 'blocking', update_policy: 'pinned', target: source.target };
+    const consumer = await add('Consumer', [reference], true);
+    const citation = await add('Citation', [{ ...reference, relation: 'cites', propagation: 'none' }], true);
+    await expect(f.integrations.prepare(runId, randomUUID(), [consumer.id])).rejects.toThrow(/PROPOSAL_REQUIRED/);
+    await expect(f.integrations.prepare(runId, randomUUID(), [source.id, consumer.id])).rejects.toThrow(/BASELINE_DEPENDENCY_MISMATCH/);
+    const preview = await f.integrations.prepare(runId, randomUUID(), [source.id, citation.id]);
+    expect(preview.diff).not.toContain(consumer.id);
+    const selection = await f.service.execute(runId, (await f.service.tasks.project(runId)).fingerprint, randomUUID(),
+      { type: 'select', baselineId: input.baselineId, entityId: source.target.entity_id, revisionId: source.target.revision_id });
+    if (!selection.proposalId) throw Error('Missing selection');
+    const complete = await f.integrations.prepare(runId, randomUUID(), [source.id, selection.proposalId, consumer.id]);
+    expect(complete.diff).toContain(consumer.id);
+    expect(complete.diff).not.toContain(citation.id);
+  }, 120_000);
 });

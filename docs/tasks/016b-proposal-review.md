@@ -16,7 +16,7 @@
 - [작업 결과 화면](../../apps/web/src/ProposalReview.tsx)에서 출처를 고르면 해당 리비전에서 파생됐거나 참조를 남긴 제안을 모아 볼 수 있다. [사용 절차](../MANUAL_WORKFLOW.md#출처별-제안-검토)를 따른다.
 - `GET /api/runs/:id/manual`의 `proposalRows`는 제안 ID, 변경 위치, 고정 대상, 출처 목록과 채택 기록을 제공한다. `GET /api/runs/:id/proposals/:proposalId`는 `baselineId`, `change`, `snapshot`과 선택적인 `parent`를 받는다. 변경 위치와 부모는 0부터 센다. 조회에는 `reviewSnapshot`, 실제 기록에는 최신 전체 작업 지문을 사용한다.
 - [상세 조회](../../packages/tasks/src/proposal-review.ts)는 부모와 비교한 속성 및 본문 차이, 제안과 부모별 역참조 경로, 해당 리비전의 진단과 결정 이력을 반환한다. 역참조는 이력을 포함해 기본 깊이 8, 최대 100건이며 잘림 여부를 표시한다. 여러 경로가 같은 출처에 닿으면 첫 경로가 표시된다.
-- 사용자가 기록한 결정은 기존 검토 파일에 추가한다. 승인 규칙과 미처리 제안 전체를 요구하는 통합 조건은 유지한다. 한·영 번역 중 영어는 언어를 선택할 때만 로컬 JSON에서 읽는다. 한국어 기본값과 대체 문구는 유지한다.
+- 사용자가 기록한 결정은 기존 검토 파일에 추가한다. 이 단계에서 유지했던 전체 통합 조건은 [016C](016c-selective-integration.md)에서 개편했다. 한·영 번역 중 영어는 언어를 선택할 때만 로컬 JSON에서 읽는다. 한국어 기본값과 대체 문구는 유지한다.
 
 ## 검증과 한계
 
@@ -25,4 +25,4 @@
 - 2026-12-20 Windows에서 `npm run check:fast`, `npm run check`(Vitest 38파일 273건), `npm run check:security`를 통과했다. 웹 JS와 CSS의 gzip 크기는 각각 140.02 kB, 34.83 kB이며 별도 영어 자료는 41,884바이트다.
 - 실제 공급자 호출, GreatVoyage 원본 이관과 대규모 작업의 지연 측정은 진행하지 않았다. 명시적인 출처를 남기지 않은 과거 초안의 근거는 복원하지 않는다.
 
-다음 작업은 [016C 선택·보류·재작업과 통합 후보 생성](016c-selective-integration.md)이다.
+이후 [016C](016c-selective-integration.md)에서 제안별 선택과 부분 통합을 구현했다.
