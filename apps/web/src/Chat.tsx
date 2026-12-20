@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import type { Passage } from './passage.js';
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Draft } from "../../server/contracts.js";
 import { Icon } from "./Icon.js";
 import { AgentPanel } from "./AgentPanel.js";
 export function Chat({
-  draft,
+  draft, pin, clear, conflict,
   title,
   prompt,
   setPrompt,
@@ -15,6 +16,7 @@ export function Chat({
   report,
   openRun,
 }: {
+  pin: Passage | undefined; clear: () => void; conflict: boolean;
   draft: Draft | undefined;
   title: string;
   prompt: string;
@@ -28,6 +30,8 @@ export function Chat({
 }) {
   const { t, i18n } = useTranslation(),
     pending = useRef<{ text: string; id: string } | null>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { if (pin) composer.current?.focus(); }, [pin]);
   const [connected, setConnected] = useState(false);
   async function submit() {
     const text = prompt.trim();
@@ -81,6 +85,7 @@ export function Chat({
         {draft && (
           <AgentPanel
             draft={draft}
+            pin={pin} clear={clear} conflict={conflict}
             prompt={prompt}
             sent={() => setPrompt("")}
             connection={setConnected}
@@ -115,7 +120,7 @@ export function Chat({
         }}
       >
         <textarea
-          aria-label={t("chat.prompt")}
+          ref={composer} aria-label={t("chat.prompt")}
           placeholder={t("chat.placeholder")}
           value={prompt}
           maxLength={12000}

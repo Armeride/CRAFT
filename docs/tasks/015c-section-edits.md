@@ -59,4 +59,4 @@
 
 [구간 단위 시험](../../packages/tasks/src/section-edits.test.ts)은 이모지·CRLF·동일 구절·앵커·사용자 수정 보존과 지문 불일치를 확인한다. [읽기 시험](../../packages/agent-core/src/section-read.test.ts)에서는 잘린 페이지와 필터 조회를 제외한다. [실행기 시험](../../packages/agent-core/src/service.test.ts)에서 재전송, 취소 뒤 체크포인트 재개와 채택 상태를 검사한다. [HTTP 시험](../../apps/server/agents.test.ts)은 선택 전달과 MCP 도구 제한을 검증한다.
 
-모의 실행기의 선택 작업은 사용자 입력을 선택한 한 구간 전체의 대체문으로 사용한다. 해당 구간을 한 번에 읽을 수 없으면 중단한다. 실제 화면 선택과 부분 diff는 016A에서 연결한다.
+모의 실행기의 선택 작업은 사용자 입력을 선택한 한 구간 전체의 대체문으로 사용한다. 해당 구간을 한 번에 읽을 수 없으면 중단한다. 실제 화면 선택과 부분 diff는 [016A](016a-passage-review.md)에서 연결했다.

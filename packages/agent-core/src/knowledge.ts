@@ -685,7 +685,9 @@ export class RunKnowledge {
     if (!selection || !validEdits(input)) throw fileFailure("REQUEST_INVALID", "Expected selected draft edits", "project.yaml");
     const reads = this.receipts.flatMap(receipt => receipt.draftRange ?? []);
     const result = await new ManualService(this.appData).executeSectionEdits(runId, input, selection, reads, provider);
-    return this.trackProposal(result, input.requestId);
+    const proposal = await this.trackProposal(result, input.requestId);
+    if (this.execution.passage && result.revisionId) this.execution.passage.revisionId = result.revisionId;
+    return proposal;
   }
 
   private readView(input: Record<string, unknown>) {

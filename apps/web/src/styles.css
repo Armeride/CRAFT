@@ -517,3 +517,14 @@ dialog::backdrop{background:#0c1b1655;backdrop-filter:blur(3px)}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}
 }
+
+.passage-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;background:var(--surface);font-size:12px}
+.passage-tools select{max-width:100%;flex:1;min-width:80px;width:120px}
+.prose>.passage-tools{position:sticky;top:0;z-index:1}
+.prose .passage-source{white-space:pre;max-height:55dvh}
+.prose .code-line{font: .9em/1.6 var(--mono);white-space:pre-wrap;background:var(--subtle);padding:0 10px}
+.live-preview{max-height:max(470px,60dvh);overflow:auto}
+.passage-review{padding:20px;overflow:auto;overflow-wrap:anywhere}
+.passage-review pre,.agent-panel .passage-quote{max-height:42dvh;overflow:auto;white-space:pre-wrap}
+.agent-panel .passage-quote{max-height:9em}
+.passage-review mark{color:var(--surface);background:var(--accent)}

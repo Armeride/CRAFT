@@ -362,7 +362,7 @@ export class AgentService {
             ),
             null,
           );
-          await this.tasks.checkpoint(
+          const starting = await this.tasks.checkpoint(
             runId,
             "active",
             "Agent request and starting inputs preserved.",
@@ -370,6 +370,7 @@ export class AgentService {
             input.provider,
             skillPins.map(({ key, version, digest }) => ({ id: key, version, digest })),
           );
+          if (selection && starting.headCommit) record.passage = { before: starting.headCommit };
           await active.knowledge.initialize();
           const projection = perspective ? await active.knowledge.projectedContext() : undefined;
           record.state = "running";
@@ -510,6 +511,7 @@ export class AgentService {
               input.provider,
             );
             record.checkpointId = preserved.checkpointId!;
+            if (record.passage && preserved.headCommit) record.passage.after = preserved.headCommit;
           } catch (error) {
             record.state = "failed";
             record.code = [

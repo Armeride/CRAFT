@@ -318,7 +318,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 13
+      "count": 12
     },
     "sonarjs/no-unenclosed-multiline-block": {
       "count": 4

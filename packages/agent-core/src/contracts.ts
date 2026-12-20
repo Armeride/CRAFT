@@ -112,6 +112,7 @@ export interface AgentExecution {
   baselineId: string;
   perspective?: Perspective;
   selection?: BoundSelection;
+  passage?: { before: string; after?: string; revisionId?: string };
   checkpointId?: string;
   providerSession?: string;
   code?: string;
@@ -148,4 +149,19 @@ export class AgentError extends Error {
     super(code);
     this.name = "AgentError";
   }
+}
+
+interface ReadSpan { start: number; end: number }
+export interface PassageReview {
+  prefix: string;
+  suffix: string;
+  original: string;
+  replacement: string;
+  missing: number;
+  coverage: {
+    target: "draft" | { entityId: string; revisionId: string };
+    read: ReadSpan[];
+    unread: ReadSpan[];
+    required: { unread: ReadSpan[] | null }[];
+  }[];
 }

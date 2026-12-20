@@ -15,8 +15,8 @@ describe('UI locale contract', () => {
     const title = '국경 <원문> {{입력}}'; expect(i18n.t('draft.goalDefault', { title })).toContain(title);
     await i18n.changeLanguage('ko'); expect(i18n.t('items', { count: 2 })).toBe('2개 요소'); expect(i18n.t('draft.goalDefault', { title })).toContain(title);
   });
-  it('has translations for every literal UI key used in components', async () => {
-    const text = (await Promise.all((await readdir('apps/web/src')).filter(path => path.endsWith('.tsx')).map(path => readFile('apps/web/src/' + path, 'utf8')))).join('\n');
+  it('has translations for every literal UI key used in components and hooks', async () => {
+    const text = (await Promise.all((await readdir('apps/web/src')).filter(path => path.endsWith('.tsx') || path.startsWith('use') && path.endsWith('.ts')).map(path => readFile('apps/web/src/' + path, 'utf8')))).join('\n');
     for (const match of text.matchAll(/\bt\((['"])([a-zA-Z.]+)\1\s*[,)]/g)) expect(Object.hasOwn(ko, match[2]!) || Object.hasOwn(ko, match[2]! + '_other'), match[2]).toBe(true);
   });
 });

@@ -50,4 +50,4 @@ Windows 네이티브 환경에서 `npm run build` 후 `node dist/tools/agent-rev
 
 2026-12-20 Windows에서 `npm run check:fast`, `npm run check`(Vitest 36파일 268건), `npm run check:security`와 `git diff --check`를 통과했다. 모의 실행기 전환과 HTTP·MCP 호출을 검증했다. 브라우저 E2E와 실제 공급자 호출은 실행하지 않았다.
 
-다음 작업은 [016A 장문 열람과 구간 선택](016a-passage-review.md)이다.
+[016A 장문 열람과 구간 선택](016a-passage-review.md)에서 실행별 작업본의 열람 범위를 비교 화면에 연결했다.

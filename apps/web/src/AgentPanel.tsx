@@ -1,3 +1,5 @@
+import type { Passage } from './passage.js';
+import { PassageComparison, SelectionNotice } from './PassageComparison.js';
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -120,7 +122,7 @@ function PendingInput({
 }
 
 export function AgentPanel({
-  draft,
+  draft, pin, clear, conflict,
   prompt,
   sent,
   connection,
@@ -128,6 +130,9 @@ export function AgentPanel({
   openRun,
 }: {
   draft: Draft;
+  pin?: Passage | undefined;
+  clear?: () => void;
+  conflict?: boolean;
   prompt: string;
   sent: () => void;
   connection: (connected: boolean) => void;
@@ -211,19 +216,29 @@ export function AgentPanel({
     };
   }, [draft.runId]);
 
+  const stale = conflict || (pin && (pin.text !== draft.text || pin.selection.draftDigest !== draft.digest));
+  const activePin = useRef(pin);
+  useEffect(() => {
+    activePin.current = stale ? undefined : pin;
+    return () => { activePin.current = undefined; };
+  }, [pin, stale]);
+
   async function start() {
-    if (!provider || !prompt.trim()) return;
+    if (stale || !provider || !prompt.trim()) return;
     setBusy(true);
     const input = {
       provider,
       prompt: prompt.trim(),
       ...preparation.input,
+      ...(pin ? { selection: pin.selection } : {}),
       ...(path.trim() ? { path: path.trim() } : {}),
       ...(model.trim() ? { model: model.trim() } : {}),
     };
     try {
       const record = await runCommand(draft.runId, async (send) => {
         const body = await send<Draft>(`/api/runs/${draft.runId}/draft`);
+        if (pin && (activePin.current !== pin || body.digest !== pin.selection.draftDigest || body.text !== pin.text))
+          throw new ApiError("FILE_CHANGED_EXTERNALLY", {});
         if (body.text !== draft.text) {
           if (body.digest !== draft.digest)
             throw new ApiError("FILE_CHANGED_EXTERNALLY", {});
@@ -239,6 +254,7 @@ export function AgentPanel({
         ...previous.filter((item) => item.id !== record.id),
         record,
       ]);
+      if (pin && activePin.current === pin) clear?.();
       sent();
     } catch (error) {
       report(error);
@@ -335,10 +351,12 @@ export function AgentPanel({
           {t(provider === "fake" ? "agent.fixtureHint" : "agent.contextHint")}
         </p>
       )}
+      {pin && clear && <SelectionNotice pin={pin} stale={!!stale} clear={clear} busy={busy}/>}
       <button
         className="primary-button"
         disabled={
           busy ||
+          stale ||
           running ||
           !prompt.trim() ||
           !installation?.available ||
@@ -362,6 +380,8 @@ export function AgentPanel({
               {t("agent.state." + execution.state)}
             </p>
             <p>{execution.prompt}</p>
+            {execution.selection && !execution.perspective &&
+              <PassageComparison execution={execution} selection={execution.selection} report={report}/>}
             <div
               className="agent-message"
               role="log"

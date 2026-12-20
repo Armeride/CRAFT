@@ -169,6 +169,10 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
     await expect(
       service.start(run.runId, { ...start, provider: "codex" }, endpoint),
     ).rejects.toThrow("POV_PROFILE_UNAVAILABLE");
+    await expect(service.start(run.runId, {
+      ...start, requestId: randomUUID(), provider: "claude",
+      selection: { entityId: "ent_reveal", revisionId: "rev_reveal_a", start: 0, end: 1, draftDigest: "0".repeat(64) },
+    }, endpoint)).rejects.toThrow("POV_PROFILE_UNAVAILABLE");
     const executing = await service.start(
       run.runId,
       { ...start, provider: "claude" },

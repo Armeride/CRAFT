@@ -76,13 +76,14 @@ function committedBases(snapshot: ProjectSnapshot, root: string) {
   return bases;
 }
 
-export function checkpointReviews(snapshot: ProjectSnapshot, taskId: string, source: AgentExecution["source"]) {
+export function checkpointReviews(snapshot: ProjectSnapshot, taskId: string, source: AgentExecution["source"], executionId?: string) {
   const root = "tasks/" + taskId + "/";
   const task = rawObject<Task>(snapshot.files, root + "task.yaml");
   const bases = committedBases(snapshot, root);
   const receipts: ReviewReceipt[] = [];
   for (const path of task.outputs) {
     if (!path.startsWith(root + "working/agent-context-") || !path.endsWith(".json")) continue;
+    if (executionId && path !== root + "working/agent-context-" + executionId + ".json") continue;
     const saved = parse(snapshot.files.get(path)?.text ?? "");
     if (!saved || !matches(saved, task, source, bases)) continue;
     for (const receipt of saved.receipts)

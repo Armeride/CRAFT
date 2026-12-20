@@ -200,6 +200,8 @@ test("keeps reader disclosure after the flashback and shows scoped game observat
   await expect(
     page.getByText("작중 시간 눈금 5 · 독자 순서 2", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "선택 구간으로 요청" })).toHaveCount(0);
+  await expect(page.locator("#working-editor")).toHaveCount(0);
   await page
     .getByRole("textbox", { name: "이 관점에서 공개된 표현 검색", exact: true })
     .fill("비밀");

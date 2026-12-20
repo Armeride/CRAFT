@@ -99,7 +99,7 @@ function collect(docs: Map<string, DocumentReview>, receipt: ReviewReceipt) {
   return missing;
 }
 
-export function coveragePage(inputs: ContextInputs, receipts: ReviewReceipt[], cursor: unknown) {
+export function reviewCoverage(inputs: ContextInputs, receipts: ReviewReceipt[]) {
   const { docs, baselineFingerprint } = documents(inputs);
   let missing = 0;
   for (const receipt of receipts) {
@@ -107,6 +107,11 @@ export function coveragePage(inputs: ContextInputs, receipts: ReviewReceipt[], c
     missing += collect(docs, receipt);
   }
   const rows = Array.from(docs.values(), doc => doc.describe());
+  return { rows, missing };
+}
+
+export function coveragePage(inputs: ContextInputs, receipts: ReviewReceipt[], cursor: unknown) {
+  const { rows, missing } = reviewCoverage(inputs, receipts);
   const required = rows.flatMap(row => row.required);
   const unreadRequired = required.filter(row => row.unread === null || row.unread.length > 0).length;
   return reportPage({

@@ -1,3 +1,4 @@
+import { passageReview } from "../../packages/agent-core/src/passage-review.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { contextBodyCounts, serializeToolResult } from "../../packages/agent-core/src/metrics.js";
 import { externalTools } from '../../packages/agent-core/src/external.js';
@@ -153,6 +154,11 @@ export async function registerAgentRoutes(
     "/api/agent-executions/:id",
     { schema: { params } },
     (request) => authorizeExecution(request.params.id),
+  );
+  app.get<{ Params: { id: string } }>(
+    "/api/agent-executions/:id/passage",
+    { schema: { params } },
+    async request => passageReview(tasks, await authorizeExecution(request.params.id)),
   );
   app.post<{ Params: { id: string } }>(
     "/api/agent-executions/:id/fork",

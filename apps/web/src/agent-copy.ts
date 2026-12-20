@@ -19,7 +19,7 @@ export const agentKo = {
   "agent.probe": "설치 확인",
   "agent.model": "모델 이름 (비우면 실행기 기본값)",
   "agent.fixtureHint":
-    "실제 모델 없이 지시를 본문에 덧붙여 변경안을 만드는 테스트입니다.",
+    "입력한 문구로 선택 구간을 바꿉니다. 구간이 없으면 본문에 덧붙입니다.",
   "agent.contextHint":
     "지시와 이 작업의 자료를 선택한 AI 서비스에 전달합니다. 이용 중인 서비스의 사용량이 발생하며 변경안은 사용자 검토 후 통합합니다.",
   "agent.hint":
@@ -115,7 +115,7 @@ export const agentEn: Record<keyof typeof agentKo, string> = {
   "agent.probe": "Check installation",
   "agent.model": "Model name (leave empty for runner default)",
   "agent.fixtureHint":
-    "A model-free test that appends your instruction to the document and creates a proposal.",
+    "Replaces the selection with your text or appends it if no range is selected.",
   "agent.contextHint":
     "Your instruction and this task’s context will be sent to the selected AI service and use your service allowance. Changes require your review before integration.",
   "agent.hint":
