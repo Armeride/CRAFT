@@ -2,7 +2,7 @@
 
 [현재 구현 상태](../IMPLEMENTATION_STATUS.md) · [개발 시작](../START_HERE.md) · [CRAFT 에이전트 개선 계획](../AGENT_ROADMAP.md)
 
-다음 작업은 [016D 가져오기 원본 대응과 사전 검사](016d-import-preflight.md)다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
+다음 작업은 [016E 격리된 복사본에서 검토·복구 실증](016e-review-recovery.md)이다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
 
 | 작업 | 범위 |
 |---|---|
@@ -24,5 +24,6 @@
 | [016A](016a-passage-review.md) | 장문 목차·원문 이동, 초안 구간 지정과 실행별 제안·열람 범위 비교 |
 | [016B](016b-proposal-review.md) | 출처별 대안과 본문·속성 비교, 진단·역참조 및 사용자 결정 이력 |
 | [016C](016c-selective-integration.md) | 선택·보류·재작업 기록, 부분 통합과 중단 복구 |
+| [016D](016d-import-preflight.md) | 원본과 초안의 위치 대응, 링크 사전 검사와 재개 후 출처 확인 |
 
 새 작업은 번호와 주제를 파일명에 넣고 요청·범위·결정·인수 기준·실행 결과·남은 한계를 기록한다. 작업 기록의 날짜별 계획보다 [구현 상태](../IMPLEMENTATION_STATUS.md)와 최신 개선 계획을 우선한다.

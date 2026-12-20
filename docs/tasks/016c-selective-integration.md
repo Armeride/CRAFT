@@ -25,4 +25,4 @@
 - 2026-12-20 Windows에서 `npm run check:fast`, `npm run check`(Vitest 38파일 275건), `npm run check:security`를 통과했다. 웹 JS와 CSS의 gzip 크기는 각각 140.86 kB, 34.85 kB다.
 - 재작업은 사용자의 분류이며 자동 생성 요청이 아니다. 하나의 제안에 묶인 변경은 함께 처리한다. 보류 자료를 다른 PC에서 재개하려면 원래 작업 브랜치도 보존해야 한다. 실제 모델과 GreatVoyage 자료는 사용하지 않았다.
 
-다음은 [016D 가져오기 원본 대응과 사전 검사](016d-import-preflight.md)다.
+가져오기 자료와 보류한 제안의 출처 대조는 [016D](016d-import-preflight.md)에서 검증했다.

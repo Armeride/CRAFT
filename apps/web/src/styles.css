@@ -144,6 +144,12 @@ details summary{cursor:pointer;line-height:1.8;font-size:.85em;color:var(--muted
 .integration-review dd{margin:5px 0 14px}
 .library-form{display:grid;gap:16px;margin:24px 0;max-width:700px}
 .library-panel>.dashboard-card{margin:24px 0}
+.import-map{margin:14px 0;line-height:1.6;overflow-wrap:anywhere;font-size:13px}
+.import-map details{border-top:1px solid var(--line);padding:10px 0}
+.import-map summary{cursor:pointer;font-weight:600}
+.import-map code{font-size:12px;white-space:normal}
+.import-map ol{padding-inline-start:24px}
+.import-map li{margin:6px 0}
 .import-selection{max-height:280px;overflow:auto;margin:16px 0}
 .import-selection label{flex-direction:row;align-items:center;margin:10px 0;overflow-wrap:anywhere}
 .library-panel label.library-option{flex-direction:row;align-items:center;margin:12px 0}

@@ -8,7 +8,7 @@
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
 - 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
 - [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
-- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~016C의 검증 범위를 확인한다. 016D 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~016D의 검증 범위를 확인한다. 016E 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
 
 ### 주요 절 바로가기
 
@@ -1338,6 +1338,8 @@ YAML은 JSON-compatible 값만 허용한다. 중복 key, 사용자 tag, merge ke
 ### 16.3 기존 문서 가져오기
 
 manifest 없는 Git 저장소는 기존 프로젝트를 손상시킨 상태로 보지 않고 '가져오기 필요'로 표시한다. 첫 버전은 명시적으로 선택한 Markdown/text 파일을 document 초안 요소로 복사·등록하는 비파괴 import를 제공한다. 원본 파일은 유지하고 source path/commit을 근거로 기록한다. 자동 추출한 인물·규칙·참조는 제안으로만 저장한다. PDF/DOCX/외부 서비스의 고급 import와 완전 자동 사건 추출은 후속 범위다.
+
+[사전 검사](tasks/016d-import-preflight.md)는 선택한 경로별로 파일 지문, 원문과 초안의 제목·앵커·링크 위치, 고정 리비전과 제외 이유를 보여 준다. 미해결 링크와 중복 대상을 임의로 연결하지 않는다. 입력이나 대상이 바뀌면 다시 검사한다. [ADR-025](adr/025-import-preflight.md)에 따라 가져온 리비전의 대응표를 보존한다.
 
 초기 import, baseline 생성, schema migration은 모두 전용 작업 브랜치에서 수행한다. 빈/unborn Git 저장소라면 사용자가 새 프로젝트 생성을 선택한 경우에만 초기 commit을 만들고, 기존 폴더를 프로젝트 파일로 조용히 덮어쓰지 않는다.
 

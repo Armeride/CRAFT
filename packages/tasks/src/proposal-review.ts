@@ -1,3 +1,4 @@
+import { importLocations } from './import-map.js';
 import { reviewCovers, reverseReferences, type BaselineAnalysis } from '../../domain/src/analysis.js';
 import { revisionDiff } from '../../domain/src/diff.js';
 import { exactRevision, revisionKey, type ProjectSnapshot, type RevisionRecord } from '../../domain/src/model.js';
@@ -26,11 +27,12 @@ function source(snapshot: ProjectSnapshot, target: SnapshotTarget, role: Proposa
   if (!bodyDigest || !sourceDigest) throw invalid();
   const origin = meta.extensions['craft.import'];
   const path = origin?.['source_path'], commit = origin?.['source_commit'], digest = origin?.['source_digest'];
+  const imported = typeof path === 'string' && typeof commit === 'string' && typeof digest === 'string' ? { path, commit, digest } : undefined;
+  const document = imported && importLocations(snapshot.files, target, imported, bodyDigest);
   return {
     key: key(target), title: meta.title, role, bodyDigest, sourceDigest,
     ...(target.anchor_id ? { anchor: target.anchor_id } : {}),
-    ...(typeof path === 'string' && typeof commit === 'string' && typeof digest === 'string'
-      ? { imported: { path, commit, digest } } : {}),
+    ...(imported ? { imported: { ...imported, ...(document ? { document } : {}) } } : {}),
   };
 }
 

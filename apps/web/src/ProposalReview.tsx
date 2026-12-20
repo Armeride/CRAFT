@@ -1,3 +1,4 @@
+import { DocumentLocations } from './ImportPreview.js';
 import type { EntityDetail } from '../../server/contracts.js';
 import type { QueryEnvelope } from '../../../packages/indexer/src/types.js';
 import { useEffect, useState } from 'react';
@@ -54,7 +55,8 @@ function Pins({ sources, runId }: Readonly<{ sources: ProposalSource[]; runId: s
         {reference && <> · {t('proposal.' + (reference.propagation === 'none' ? 'noPropagation' : reference.propagation))}
           {reference.rationale && <p>{reference.rationale}</p>}</>}
         <Original source={source} runId={runId}/>
-        {imported && <p><code>{imported.path} · {imported.commit} · {imported.digest}</code></p>}
+        {imported?.document && <DocumentLocations document={imported.document} commit={imported.commit}/>}
+        {imported && !imported.document && <p><code>{imported.path} · {imported.commit} · {imported.digest}</code></p>}
       </li>;
     })}</ul>
   </details>;

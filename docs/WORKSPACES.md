@@ -121,6 +121,8 @@ npm run workspace -- import --app-data D:/craft-local --registration reg_... --s
 
 선택 파일은 해당 저장소의 **커밋된** Markdown/text여야 한다. `workbench/import/op_*`의 별도 worktree에서 기존 문서 바이트를 유지하고 `document` 요소와 draft revision을 추가한다. manifest가 없는 경우 core v1 프로젝트·lock·working baseline을 추가한다. 기존 프로젝트는 기존 기본 baseline/revision/review를 유지하며 별도 import working baseline을 만든다. 기존 경로 충돌·미지원 형식·unborn은 자동 덮어쓰기하지 않고 거부한다.
 
+[웹 사전 검사](MANUAL_WORKFLOW.md#가져오기-사전-검사)에서는 원문과 초안의 위치를 먼저 확인한다. CLI는 같은 검사와 대응표 생성을 한 번에 수행한다. 새로 가져온 문서는 `entities/<요소>/revisions/<리비전>/import-map.json`에 파일·절·링크 위치와 대상 또는 미해결 사유를 남긴다. 과거 가져오기 자료에 이 파일을 소급해서 추가하지 않는다. [ADR-025](adr/025-import-preflight.md)를 따른다.
+
 `craft.import@1` 선언형 확장에 source_path/source_commit/source_digest와 body_transform을 기록하고 스키마 bytes를 lock으로 고정한다. 원본 frontmatter를 메타데이터로 추출하지 않으며 본문에는 출처 머리말을 붙인다. 본문 복사본은 LF로 정규화하고 `[[ref:`/HTML 시작 문자를 literal로 escape해 임의의 정본 참조/anchor로 해석하지 않는다. **원본 파일은 BOM/CRLF까지 그대로 남긴다.** 사실·인물·관계를 자동 확정하거나 approved/review를 만들지 않는다. 결과 branch/worktree를 검토하고 필요하면 그 worktree를 별도로 등록할 수 있다. 원본 branch로 자동 통합하지 않는다.
 
 import의 다중 파일 후보도 공통 journal writer를 통과한다. 실패한 operation/worktree/journal은 보존하고 자동 재실행·자동 정리하지 않는다. CLI `recover`는 task run 전용이다. 가져오기 결과가 불명확하면 [관리 화면](MANUAL_WORKFLOW.md)과 보존된 브랜치를 먼저 확인한다.

@@ -1,3 +1,4 @@
+import type { ImportReport } from '../../packages/tasks/src/import-contracts.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { createWebApp } from './app.js';
@@ -78,6 +79,34 @@ describe('manual HTTP boundary and recovery', () => {
     expect((await f.send(`/api/projects/${f.registration.id}/migration`, { target: { core: 2 }, run: false })).json().code).toBe('SCHEMA_UNSUPPORTED'); expect(await repositoryGuard(f.root)).toEqual(before);
     expect((await f.send('/api/library/clone', { url: 'file:///D:/untrusted' })).statusCode).toBe(400);
   }, 120000);
+  it('previews every input and rejects changed imports before creating a new workspace', async () => {
+    const f = await setup();
+    const url = '/api/library/import/preflight';
+    const path = '작업.md';
+    await writeFile(join(f.root, path), '# Scene\n[Missing](#no-match)');
+    await commitFixture(f.root);
+    const before = await repositoryGuard(f.root);
+    const input = { registrationId: f.registration.id, paths: [path], name: 'Scenes' };
+    expect((await f.send(url, { ...input, registrationId: 'reg_other' })).statusCode).toBe(403);
+    const skipped = await f.send(url, { ...input, paths: [path, path, 'missing.md'] });
+    expect(skipped.json<ImportReport>().excluded.map(item => item.reason)).toEqual(['duplicate', 'missingFile']);
+    const result = await f.send(url, { ...input, commit: before.commit });
+    expect(result.statusCode, result.body).toBe(200);
+    const report = result.json<ImportReport>();
+    expect(report.documents[0]?.links[0]?.status).toBe('missingAnchor');
+    expect(await repositoryGuard(f.root)).toEqual(before);
+    const apply = (name: string, identity = randomUUID()) => f.send('/api/library/import', { ...input, name, review: report.review }, 'POST', identity);
+    expect((await apply('Other')).statusCode).toBe(409);
+    const id = randomUUID();
+    const imported = await apply(input.name, id);
+    expect(imported.statusCode, imported.body).toBe(200);
+    expect((await apply(input.name, id)).json()).toEqual(imported.json());
+    const selected = report.documents[0];
+    if (!selected) throw Error('Missing selection');
+    const root = imported.json<{ operation: { path: string } }>().operation.path;
+    expect(await readFile(join(root, 'entities', selected.entityId, 'revisions', selected.revisionId, 'import-map.json'), 'utf8')).toContain('missingAnchor');
+    expect(await repositoryGuard(f.root)).toEqual(before);
+  }, 90000);
   it('limits bursts of import requests while keeping other library routes available', async () => {
     const f = await setup();
     const body = { registrationId: 'reg_missing', paths: ['README.md'], name: 'Import' };

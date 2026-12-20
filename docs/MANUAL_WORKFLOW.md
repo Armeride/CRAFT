@@ -29,6 +29,13 @@
 - 통합 중단 시 **프로젝트 관리 → 중단된 통합 복구**에서 승인했던 diff를 확인한다. 이미 candidate commit으로 반영됐으면 완료를 확인한다. 아직 ref 갱신 전이고 index/파일이 승인 candidate와 일치하면 완료 또는 원복한다. 외부 파일·ref가 달라졌으면 덮어쓰지 않고 오류를 유지한다. 원본/작업/candidate branch를 보존하고 상태를 먼저 확인한다. 임의 `reset --hard`나 worktree 삭제를 복구 절차로 사용하지 않는다.
 - 동일 요청을 다시 전달해도 receipt가 확인된 결과를 중복 생성/통합하지 않는다. `COMMAND_OUTCOME_UNKNOWN`은 요청 처리 중 결과가 확정 기록되지 않았다는 뜻이다. 목록/체크포인트/운영 receipt·보존 branch를 먼저 확인하며 자동 재시도하지 않는다. [복원 시험](tasks/009-release-acceptance.md)은 Git에 보존한 작업을 다룬다. 물리적 전원 차단 시 모든 쓰기의 보존을 보장하지 않는다.
 
+## 가져오기 사전 검사
+
+1. **프로젝트 관리 → 문서 가져오기**에서 로컬 Git 저장소 경로를 입력하고 **프로젝트와 문서 확인**을 누른다. 가져올 Markdown·텍스트 문서를 선택하고 프로젝트 이름과 소설 확장 사용 여부를 확인한다.
+2. **가져오기 사전 검사**를 누른다. **원본과 초안 대응표**에서 문서를 펼치면 원본 커밋과 두 파일의 지문, 리비전 ID, 원문과 초안의 줄·열을 볼 수 있다. 작업 폴더가 커밋과 다르면 표시된 파일을 확인한다. 커밋하지 않은 수정은 가져오지 않는다.
+3. **확인할 항목만 보기**로 누락된 파일·앵커, 중복, 선택하지 않은 자료와 외부 링크를 확인한다. 다른 문서를 추가하거나 선택을 바꿨다면 다시 검사한다. 제외된 입력이 있으면 선택을 바로잡는다. 미해결 링크는 본문에 그대로 남고 자동으로 의존 관계를 만들지 않는다.
+4. **원문을 유지하고 초안으로 가져오기**를 누른다. 입력이나 대상이 바뀌면 목록부터 다시 확인한다. 결과는 별도 Git 작업 공간에서 열린다. 이후 [출처별 제안 검토](#출처별-제안-검토)에서 가져온 원문을 부모로 둔 제안의 출처를 펼치면 같은 대응표를 확인할 수 있다.
+
 ## 프로젝트 관리와 실시간 갱신
 
 로컬 Git 프로젝트 확인, HTTPS/SSH 원격 clone, 선택한 committed Markdown/text의 비파괴 import를 제공한다. 가져온 결과는 별도 worktree/branch와 별도 등록·채택 기준으로 연다. 원본 문서가 바뀌지 않는다. 파일 형식 변환은 제품 registry 지원표/계획/결과·committed attestation 보고서를 표시한다. 현재 제품 경로는 v1/no-op이며 fixture v2를 실행하지 않는다.
@@ -47,7 +54,7 @@
 | `/api/runs/:id/conflict-resolution`, `/artifacts`, `/artifact` | 양쪽 버전 보존·명시 충돌 처리·자기 task의 백업 열람 |
 | `/api/runs/:id/integrations`, `/api/integrations/:id` | 전체 proposal의 candidate·실제 diff 준비/복원 |
 | `/api/integrations/:id/apply`, `/restore`, `/api/projects/:id/pending-integration` | 승인 적용·중단 상태 확인/복구 |
-| `/api/library/inspect`, `/clone`, `/import`, `/api/projects/:id/migration` | 프로젝트 관리·제품 변환 계획/결과 |
+| `/api/library/inspect`, `/clone`, `/import/preflight`, `/import`, `/api/projects/:id/migration` | 프로젝트 관리·제품 변환 계획/결과 |
 | `/api/events?projectId=…&cursor=…` | 인증된 SSE·단조 cursor |
 
 수동 명령은 body의 requestId, clone/import/작업 생성·재개/충돌·migration 실행은 `X-Craft-Request-ID` UUID를 사용한다. expectedSnapshot/expectedDigest를 생략해서 강제로 덮어쓰는 경로는 없다. HTTP body는 2MiB, 본문 300,000자, 속성 초안 400,000자, 실제 diff 1MiB, 통합 proposal 200개, 선택 로컬 파일/가져오기 200개다. 변경 목록은 2,000개에서 잘림을 표시한다. 작업 요청 메모는 100개/각 12,000자/전체 1MiB다. 대규모 성능·타 OS/브라우저 전체 지원을 의미하지 않는다.

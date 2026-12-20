@@ -27,7 +27,7 @@ export interface ProposalSource {
   role: 'parent' | 'input' | Reference['relation'];
   reference?: Reference;
   anchor?: string;
-  imported?: { path: string; commit: string; digest: string };
+  imported?: { path: string; commit: string; digest: string; document?: import('./import-contracts.js').ImportDocument };
 }
 export interface ProposalDetail {
   row: ProposalRow;
