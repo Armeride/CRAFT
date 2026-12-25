@@ -8,7 +8,7 @@
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
 - 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
 - [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
-- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~016D의 검증 범위를 확인한다. 016E 이후는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~016E의 검증 범위를 확인한다. 017부터는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
 
 ### 주요 절 바로가기
 

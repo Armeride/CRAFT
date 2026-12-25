@@ -1,8 +1,8 @@
 # 구현 상태
 
-2026-12-20 · `codex/agent-metrics`의 [016C](tasks/016c-selective-integration.md) 커밋 `9b70955`를 기준으로 [016D 가져오기 원본 대응과 사전 검사](tasks/016d-import-preflight.md)를 구현했다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
+2026-12-25 · `codex/agent-metrics`의 [016D](tasks/016d-import-preflight.md) 커밋 `dfa58f4`를 기준으로 [016E 격리된 복사본에서 검토·복구 실증](tasks/016e-review-recovery.md)을 진행했다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
 
-**다음 개발 작업은 [016E 격리된 복사본에서 검토·복구 실증](tasks/016e-review-recovery.md)이다.** [에이전트 개선 계획](AGENT_ROADMAP.md)은 소설·설정집·게임에 공통으로 적용한다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 원본 대응을 읽기 전용으로 검사했다. 실제 이관은 진행하지 않았다.
+**다음 개발 작업은 [017 스트리밍·저장·이미지 메모리 최적화](tasks/017-streaming-memory.md)다.** [에이전트 개선 계획](AGENT_ROADMAP.md)은 소설·설정집·게임에 공통으로 적용한다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 원본 대응을 읽기 전용으로 검사했다. 실제 이관은 진행하지 않았다.
 
 ## 지원 범위
 
@@ -26,9 +26,11 @@
 | [016B 출처별 제안·결정·영향 검토](tasks/016b-proposal-review.md) | 고정 출처로 제안을 좁히고 개별 본문·속성·채택 가정 진단·역참조와 검토 결정을 확인한다. 현재 초안을 바꾸지 않고 해당 리비전에 검토 기록을 남긴다. |
 | [016C 선택·보류·재작업과 통합 후보 생성](tasks/016c-selective-integration.md) | 제안별 처리 상태를 보존하고 대안·참조·적용 의존을 검사한다. 선택한 제안을 통합한 뒤 원래 작업에서 미처리 항목을 이어간다. |
 | [016D 가져오기 원본 대응과 사전 검사](tasks/016d-import-preflight.md) | 제목·앵커·링크의 원본 위치와 초안 위치를 대조하고 누락·중복·외부 자료를 표시한다. 실제 쓰기 전에 커밋과 선택한 파일, 대상 상태를 다시 검사한다. |
+| [016E 검토·복구 실증](tasks/016e-review-recovery.md) | 소설·설정집·게임 기획을 개별 Git 저장소에서 가져와 제안을 검토하고 선택 통합한다. 색인을 다시 만든 뒤 검색 결과와 원문·진단을 대조하고 기존 작업을 다시 연다. |
 
 ## 검증 근거와 남은 한계
 
+- [016E 검증](tasks/016e-review-recovery.md#검증과-한계)에서 낡은 승인 거부와 인물 관점의 공개 시점, 모드별 원문 보존, 보류한 이미지의 복구와 중복 반영 차단을 확인했다. 합성 자료와 모의 실행기를 사용했다.
 - [016D 검증](tasks/016d-import-preflight.md#검증과-한계)에서 GreatVoyage 고정 커밋의 Markdown 68개와 명시 앵커 459개, 내부 링크 3,054건을 확인했다. 외부 자료는 열지 않았다. 작은 Git 저장소에서 선택 통합과 재개 후 원문 위치를 대조했다.
 - [016C 검증](tasks/016c-selective-integration.md#검증과-한계)에서 공유 첨부와 전용 첨부를 구분하고, 중단 복구 뒤 새 실행에서 재작업 표시를 복원해 남은 제안을 통합했다.
 - [016B 검증](tasks/016b-proposal-review.md#검증과-한계)에서 소설·게임의 미채택 대안과 수정 요청을 고정 리비전별로 확인했다. 과거 작업에 명시적 출처가 없으면 미확인으로 표시한다.

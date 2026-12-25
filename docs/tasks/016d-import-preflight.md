@@ -25,4 +25,4 @@
 - 2026-12-20 Windows에서 `npm run check:fast`, `npm run check`(Vitest 39파일 279건), `npm run check:security`와 Chrome 회귀 시험 5건을 통과했다. 웹 JS와 CSS의 gzip 크기는 각각 142.21 kB와 34.91 kB다.
 - 이번 범위는 한 줄의 Markdown 인라인 링크·이미지, ATX 제목과 HTML 앵커다. 참조식 링크, 중첩 괄호와 임의 HTML을 해석하는 범용 Markdown 파서는 제공하지 않는다. 제목으로 만든 절 이름은 다른 서비스의 자동 앵커와 다를 수 있다. 문서 하나에 제목·앵커·링크가 합계 20,000건을 넘으면 검사를 중단한다.
 
-다음은 [016E 격리된 복사본에서 검토·복구 실증](016e-review-recovery.md)이다.
+[016E 검토·복구 시험](016e-review-recovery.md)에서 세 분야의 가져오기와 선택 통합을 검증했다.
