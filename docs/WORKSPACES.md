@@ -93,7 +93,7 @@ npm run workspace -- start --app-data D:/craft-local --registration reg_... --go
 
 일반 쓰기는 전체 후보의 구조·참조·불변성을 먼저 검증하고, expected snapshot/파일 hash, scope/branch와 before/after bytes를 journal에 기록한다. 파일별 임시 파일·sync·close·rename으로 교체한다. 미완료 journal이 있으면 읽기와 새 쓰기를 `RECOVERY_REQUIRED`로 막는다. 복구는 현재 bytes가 before/after 중 하나임을 확인한 파일만 앞으로 적용한다. 제3의 외부 편집이나 무관한 파일 변경은 덮어쓰지 않고 충돌로 남긴다. 새로 저장한 아직 미커밋 리비전도 applied journal의 hash로 보호한다.
 
-운영 transaction JSON은 before/after 바이트를 포함하므로 일반 정본 YAML의 2 MiB 제한과 분리해 64 MiB/100만 노드로 제한한다. 상한 초과는 파일 게시 전에 거부한다. 2 MiB를 넘는 journal을 만드는 한국어 초안의 중단·재개도 시험한다.
+운영 transaction JSON은 before/after 바이트를 포함하므로 일반 정본 YAML의 2 MiB 제한과 분리해 64 MiB/100만 노드로 제한한다. 상한 초과는 파일 게시 전에 거부한다. 2 MiB를 넘는 journal을 만드는 한국어 초안의 중단·재개도 시험한다. [ADR-026](adr/026-streaming-and-image-budget.md)에 따라 쓰기 시 닫힌 v1 스키마를 검증하고 JSON 직렬화 중 노드를 센다. 읽기 시에는 이전과 같이 크기·중복 키·구조·스키마를 모두 검사한다.
 
 Windows의 `EPERM`/`EACCES`/`EBUSY`에 한해 같은 rename을 약 2초 이내로 재시도한다. 기존 파일을 먼저 삭제하는 fallback은 없다. 다중 파일 게시를 파일시스템 transaction으로 오인하지 않으며, 프로세스 중단 복구와 전원 장애의 완전 내구성을 구분한다.
 

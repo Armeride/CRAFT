@@ -2,7 +2,7 @@ import { canonicalJson, semanticRevision } from '../../domain/src/canonical.js';
 import { isProjectPath } from '../../domain/src/path.js';
 import { ValidationFailure } from '../../domain/src/model.js';
 import type { Diagnostic, ProjectSnapshot, SourceFile } from '../../domain/src/model.js';
-import { fileFailure, hash } from './files.js';
+import { capturedSource, fileFailure, hash } from './files.js';
 import { managedAssetPattern, validateManagedImage } from './images.js';
 import { parseProject } from './project.js';
 
@@ -17,16 +17,16 @@ export interface FileChangeSet<Content = string> {
 }
 
 export function sourceFromChange(path: string, content: string | Uint8Array): SourceFile {
-  const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : Buffer.from(content);
   const asset = managedAssetPattern.exec(path);
-  if (typeof content !== 'string' || asset) {
-    if (!asset || typeof content === 'string' || asset[1] !== hash(bytes)) {
-      throw fileFailure('ASSET_INVALID', 'Binary writes require a content-addressed managed image path', path);
-    }
-    validateManagedImage(bytes);
+  if (typeof content === 'string' && !asset) return capturedSource(path, Buffer.from(content), content);
+  if (!asset || typeof content === 'string') {
+    throw fileFailure('ASSET_INVALID', 'Binary writes require a content-addressed managed image path', path);
   }
-  return { path, contentBase64: bytes.toString('base64'), digest: hash(bytes),
-    ...(typeof content === 'string' ? { text: content } : {}) };
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
+  validateManagedImage(bytes);
+  const file = capturedSource(path, bytes);
+  if (asset[1] !== file.digest) throw fileFailure('ASSET_INVALID', 'PNG digest differs from its managed path', path);
+  return file;
 }
 
 /** No migration exception yet: stage 2 will require a verified attestation. */

@@ -6,7 +6,7 @@ import { isProjectPath } from '../../domain/src/path.js';
 import { ValidationFailure } from '../../domain/src/model.js';
 import type { ProjectSnapshot, SourceFile } from '../../domain/src/model.js';
 import { checkImmutability } from './changes.js';
-import { captureFiles, fileFailure, fingerprint, hash, isCanonicalPath, isProjectTextPath } from './files.js';
+import { capturedSource, captureFiles, fileFailure, fingerprint, isCanonicalPath, isProjectTextPath } from './files.js';
 import { parseProject } from './project.js';
 
 const exec = promisify(execFile);
@@ -73,7 +73,7 @@ async function readCommittedTree(root: string, ref: string, canonicalOnly: boole
       try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
       catch { throw fileFailure('INVALID_UTF8', 'Canonical Git text is not valid UTF-8', entry.path); }
     }
-    files.set(entry.path, { path: entry.path, contentBase64: bytes.toString('base64'), digest: hash(bytes), ...(text !== undefined ? { text } : {}) });
+    files.set(entry.path, capturedSource(entry.path, bytes, text));
     cursor = end + 1;
   }
   return files;

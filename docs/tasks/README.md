@@ -2,7 +2,7 @@
 
 [현재 구현 상태](../IMPLEMENTATION_STATUS.md) · [개발 시작](../START_HERE.md) · [CRAFT 에이전트 개선 계획](../AGENT_ROADMAP.md)
 
-다음 작업은 [017 스트리밍·저장·이미지 메모리 최적화](017-streaming-memory.md)다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
+다음 작업은 [018 장기 결정과 근거 재사용](018-decision-reuse.md)이다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
 
 | 작업 | 범위 |
 |---|---|
@@ -26,5 +26,6 @@
 | [016C](016c-selective-integration.md) | 선택·보류·재작업 기록, 부분 통합과 중단 복구 |
 | [016D](016d-import-preflight.md) | 원본과 초안의 위치 대응, 링크 사전 검사와 재개 후 출처 확인 |
 | [016E](016e-review-recovery.md) | 소설·설정집·게임 기획의 선택 통합, 중단 복구와 원본 보존 실증 |
+| [017](017-streaming-memory.md) | 진행 알림 분리, 저장 기록과 PNG 인코딩 최적화, 요청 한도와 분할 기준 |
 
 새 작업은 번호와 주제를 파일명에 넣고 요청·범위·결정·인수 기준·실행 결과·남은 한계를 기록한다. 작업 기록의 날짜별 계획보다 [구현 상태](../IMPLEMENTATION_STATUS.md)와 최신 개선 계획을 우선한다.

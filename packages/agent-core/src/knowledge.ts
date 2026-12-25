@@ -44,7 +44,7 @@ const schema = <T extends Record<string, unknown>>(
 const proposalImages = {
   type: "array",
   maxItems: 8,
-  description: "Attach original PNGs from the task's starting files. Provide exact relative source paths and alt text. CRAFT adds the managed links to the body and copies the bytes locally.",
+  description: "Attach starting PNGs by relative path and alt text. CRAFT adds managed links. Across the request: up to 8 unique PNGs and 8 MiB total, counting identical bytes once. Split larger sets and refresh the working fingerprint between requests.",
   items: schema({ sourcePath: boundedText(1024), alt: boundedText(200) }, ["sourcePath", "alt"]),
 };
 
@@ -605,16 +605,9 @@ export class RunKnowledge {
       if (match) throw batchFailure(Number(match[1]), "REQUEST_INVALID");
       throw fileFailure("REQUEST_INVALID", "Invalid draft batch", "project.yaml");
     }
-    const unique = new Set<string>();
-    let imageBytes = 0;
     const images = input.items.map((item, index) => (item.images ?? []).map(({ sourcePath, alt }) => {
       const source = this.initialFiles?.get(sourcePath);
       if (!source || !/\.png$/i.test(sourcePath)) throw batchFailure(index, "ASSET_INVALID");
-      if (!unique.has(source.digest)) {
-        unique.add(source.digest);
-        imageBytes += Buffer.byteLength(source.contentBase64, "base64");
-        if (imageBytes > 64 * 1024 * 1024) throw batchFailure(index, "SOURCE_SIZE_LIMIT");
-      }
       return { source, alt };
     }));
     const { runId, baselineId, source, provider } = this.execution;

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from "node:path";
 import { canonicalJson } from "../../domain/src/canonical.js";
 import { ValidationFailure } from "../../domain/src/model.js";
+import { countMetric } from "../../domain/src/instrumentation.js";
 import { atomicText } from "../../workspace-runtime/src/state.js";
 import {
   assertOwnedPath,
@@ -49,6 +50,7 @@ interface ActiveExecution {
   knowledge: RunKnowledge;
   done: Promise<void>;
   events: Promise<void>;
+  lastProgress?: number;
   answer?: {
     id: string;
     resolve: (answer: AgentAnswer) => void;
@@ -112,11 +114,9 @@ export class AgentService {
 
   private async save(record: AgentExecution): Promise<void> {
     record.updatedAt = new Date().toISOString();
-    await atomicText(
-      this.appData,
-      this.path(record.id),
-      JSON.stringify(record),
-    );
+    const text = JSON.stringify(record);
+    await atomicText(this.appData, this.path(record.id), text);
+    countMetric("agent.execution.write", Buffer.byteLength(text));
   }
 
   async get(id: string): Promise<AgentExecution> {
@@ -575,12 +575,17 @@ export class AgentService {
       if (record.metrics) collectMetrics(record.metrics, saved);
       record.events.push(saved);
       if (record.events.length > 500) record.events.shift();
+      // Keep every acknowledged delta durable. Only coalesce the UI wake-ups.
       await this.save(record);
-      await this.options.changed?.(
-        record.registrationId,
-        "task.changed",
-        record.runId,
-      );
+      const streaming = event.type === "message.delta" || event.type === "usage.updated";
+      if (streaming) {
+        const now = performance.now();
+        if (active.lastProgress !== undefined && now - active.lastProgress < 250) return;
+        active.lastProgress = now;
+      }
+      const progress = streaming || event.type === "tool.started" ||
+        (event.type === "tool.completed" && event.tool !== "task.checkpoint" && !event.tool?.startsWith("external."));
+      await this.options.changed?.(record.registrationId, progress ? "agent.progress" : "task.changed", record.runId);
     });
     active.events = next.catch(() => {});
     return next;

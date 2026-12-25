@@ -23,6 +23,23 @@ export interface BatchResult { items: (ManualResult & { temporaryId: string })[]
 type Image = { source: SourceFile; alt: string };
 type Render = (value: ManualRevision, images: Image[], ids: SnapshotTarget) => { files: SourceFile[]; result: ManualResult };
 
+// Count the original bytes once per content-addressed PNG, even across distinct source paths.
+export function checkImageBudget(groups: readonly (readonly Image[])[], mode: 'batch' | 'single' = 'batch') {
+  const limit = (index: number) => mode === 'batch' ? batchFailure(index, 'SOURCE_SIZE_LIMIT')
+    : fileFailure('SOURCE_SIZE_LIMIT', 'A proposal supports at most 8 PNGs and 8 MiB of unique image bytes', 'project.yaml');
+  const unique = new Set<string>();
+  let bytes = 0;
+  for (const [index, images] of groups.entries()) {
+    if (images.length > 8) throw limit(index);
+    for (const { source } of images) {
+      if (unique.has(source.digest)) continue;
+      unique.add(source.digest);
+      bytes += Buffer.byteLength(source.contentBase64, 'base64');
+      if (unique.size > 8 || bytes > 8 * 1024 * 1024) throw limit(index);
+    }
+  }
+}
+
 export function batchFailure(index: number, code: string): ValidationFailure {
   return new ValidationFailure([{ code, path: 'project.yaml', pointer: `/items/${String(index)}`,
     severity: 'error', message: 'Invalid batch item', params: { itemIndex: index } }]);
@@ -58,6 +75,7 @@ function revision(snapshot: ProjectSnapshot, binding: BatchBinding, item: BatchD
 
 /** Allocate every ID before resolving references. Nothing is published until the entire candidate validates. */
 export function planBatch(snapshot: ProjectSnapshot, binding: BatchBinding, items: BatchDraft[], images: Image[][], render: Render) {
+  checkImageBudget(images);
   const targets = targetsFor(items, binding.source);
   const files = new Map<string, SourceFile>(), owners = new Map<string, number>();
   const result: BatchResult = { items: [] };

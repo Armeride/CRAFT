@@ -9,6 +9,36 @@ import { ValidationFailure } from '../../domain/src/model.js';
 import type { SourceFile } from '../../domain/src/model.js';
 
 export const hash = (value: string | Uint8Array): string => createHash('sha256').update(value).digest('hex');
+
+// Git blobs, original illustrations and managed copies can have identical bytes at different
+// paths. Share only the immutable encoding, never the path, permissions or validation result.
+const encodings = new Map<string, string>();
+const encodingBudget = 16 * 1024 * 1024;
+let encodingBytes = 0;
+
+export function capturedSource(path: string, bytes: Buffer, text?: string): SourceFile {
+  const digest = hash(bytes);
+  if (text !== undefined || bytes.length < 4096 || !/\.png$/i.test(path)) {
+    return { path, digest, contentBase64: bytes.toString('base64'), ...(text === undefined ? {} : { text }) };
+  }
+  const cached = encodings.get(digest);
+  if (cached !== undefined) {
+    countMetric('png.encoding.reused', bytes.length);
+    return { path, digest, contentBase64: cached };
+  }
+  countMetric('png.encoding.created', bytes.length);
+  const contentBase64 = bytes.toString('base64');
+  if (contentBase64.length <= encodingBudget) {
+    encodings.set(digest, contentBase64);
+    encodingBytes += contentBase64.length;
+    for (const [key, value] of encodings) {
+      if (encodingBytes <= encodingBudget) break;
+      encodings.delete(key);
+      encodingBytes -= value.length;
+    }
+  }
+  return { path, digest, contentBase64 };
+}
 export const newId = (prefix: string): string => {
   if (!/^[a-z][a-z0-9]*$/.test(prefix)) throw new Error('INVALID_ID_PREFIX');
   return `${prefix}_${randomUUID()}`;
@@ -86,7 +116,7 @@ async function readRegularSource(absolute: string, path: string, reserve?: (byte
       try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
       catch { throw fileFailure('INVALID_UTF8', 'Canonical text is not valid UTF-8', path); }
     }
-    const file: SourceFile = { path, contentBase64: bytes.toString('base64'), digest: hash(bytes), ...(text !== undefined ? { text } : {}) };
+    const file = capturedSource(path, bytes, text);
     const settled = BigInt(started - RACY_MS) * 1_000_000n;
     if (after.mtimeNs < settled && after.ctimeNs < settled) remember(absolute, identityOf(after), file);
     return file;

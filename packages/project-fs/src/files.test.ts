@@ -13,6 +13,22 @@ const counts = () => { const metrics = metricsSnapshot(); return { hit: metrics[
 /** Pretends the fixture files were written long ago, outside the racy-clean window. */
 const later = (seconds: number) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + seconds * 1000); };
 
+it('shares only the PNG encoding across paths and recomputes the digest after a same-size edit', async () => {
+  const root = await project(), bytes = Buffer.alloc(8192, 47);
+  await writeFile(join(root, 'a.png'), bytes);
+  await writeFile(join(root, 'b.png'), bytes);
+  resetMetrics();
+  const files = await captureFiles(root, false);
+  expect(metricsSnapshot()['png.encoding.created']?.calls).toBe(1);
+  expect(metricsSnapshot()['png.encoding.reused']?.calls).toBe(1);
+  expect(files.get('b.png')).toMatchObject({ path: 'b.png', contentBase64: files.get('a.png')?.contentBase64 });
+  bytes[7000] = 88;
+  await writeFile(join(root, 'b.png'), bytes);
+  const next = await captureFiles(root, false);
+  expect(next.get('b.png')?.digest).not.toBe(files.get('b.png')?.digest);
+  expect(next.get('b.png')?.contentBase64).toBe(bytes.toString('base64'));
+});
+
 it('reuses unchanged files and reads every changed one again', async () => {
   const root = await project(), readme = join(root, 'README.md');
   // A whole-second mtime can be restored exactly; Date-based utimes would truncate sub-millisecond parts.

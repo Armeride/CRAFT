@@ -208,11 +208,13 @@ export function AgentPanel({
         refresh();
     }, 2500);
     window.addEventListener("craft:task-change", listener);
+    window.addEventListener("craft:agent-progress", listener);
     return () => {
       active = false;
       clearTimeout(timer);
       clearInterval(poll);
       window.removeEventListener("craft:task-change", listener);
+      window.removeEventListener("craft:agent-progress", listener);
     };
   }, [draft.runId]);
 

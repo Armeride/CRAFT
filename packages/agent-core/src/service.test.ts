@@ -1,4 +1,6 @@
 import { hash } from "../../project-fs/src/files.js";
+import { metricsSnapshot, resetMetrics } from "../../domain/src/instrumentation.js";
+import { resumeContext } from "../../tasks/src/resume-context.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { writeFile, readFile } from "node:fs/promises";
@@ -59,6 +61,42 @@ async function until(
 }
 
 describe("bound agent execution and preservation", () => {
+  it("streams progress without reloading drafts and preserves the final delta on cancel and resume", async () => {
+    const pieces = [...Array.from({ length: 32 }, () => "진행 중 "), "마지막 🌊"];
+    const transcript = pieces.join("");
+    const notices: string[] = [];
+    const f = await setup({
+      execute: async context => {
+        resetMetrics();
+        await pieces.reduce(async (previous, text) => {
+          await previous;
+          await context.emit({ type: "message.delta", text });
+        }, Promise.resolve());
+        await pause(120000, context.signal);
+      },
+    });
+    f.service.options.changed = async (_registration, type, runId) => {
+      notices.push(type);
+      if (type === "agent.progress") await f.service.list(runId);
+    };
+    const started = await f.service.start(f.run.runId, {
+      requestId: randomUUID(), provider: "fake", prompt: "Stream a status update",
+    }, "http://127.0.0.1:4173");
+    await until(f.service, started.id, record => record.message === transcript);
+    const metrics = metricsSnapshot();
+    expect(metrics["fs.captureFiles.all"]).toBeUndefined();
+    expect(metrics["fs.captureFiles.canonical"]).toBeUndefined();
+    expect(notices.filter(type => type === "task.changed")).toHaveLength(1);
+    expect(notices).toContain("agent.progress");
+    await f.service.cancel(started.id);
+    await f.service.wait(started.id);
+    expect(notices.at(-1)).toBe("task.changed");
+    const resumed = await f.service.fork(started.id);
+    expect((await resumeContext(f.tasks, resumed.runId)).previous).toMatchObject({ result: transcript, state: "cancelled" });
+    const snapshot = await f.tasks.project(resumed.runId);
+    expect(snapshot.files.get("tasks/" + f.run.taskId + "/working/ui-draft.md")?.text).toBe("Preserved original draft");
+  }, 150000);
+
   it("applies selected edits once, refuses wider writes and preserves the user's draft on fork", async () => {
     const f = await setup({ execute: context => pause(180000, context.signal) });
     const source = { entityId: "ent_overview", revisionId: "rev_overview_a" };

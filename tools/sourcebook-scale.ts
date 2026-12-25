@@ -9,6 +9,8 @@ import type { AgentExecution } from '../packages/agent-core/src/contracts.js';
 import { metricsSnapshot, resetMetrics } from '../packages/domain/src/instrumentation.js';
 import type { MetricTotals } from '../packages/domain/src/instrumentation.js';
 import { createWebApp } from '../apps/server/app.js';
+import { imageReferences } from '../packages/project-fs/src/images.js';
+import { loadProject } from '../packages/project-fs/src/project.js';
 import { commitAll, entityId, revisionId, writeScaleProject } from './scale-fixture.js';
 
 /**
@@ -24,9 +26,14 @@ const { values } = parseArgs({ options: {
   progress: { type: 'string' },
   characters: { type: 'string', default: '6' },
   batch: { type: 'boolean', default: false },
+  shared: { type: 'boolean', default: false },
+  messages: { type: 'string', default: '0' },
 } });
 const shape = { entities: Number(values.entities), revisions: Number(values.revisions) };
 const pngBytes = Number(values['png-bytes']), chapters = Number(values.chapters), characters = Number(values.characters);
+const messages = Number(values.messages);
+if (!Number.isSafeInteger(messages) || messages < 0 || messages > 1024) throw Error('Expected 0–1024 messages');
+const transcript = messages ? '항해 기록'.repeat(1024) : '';
 
 function png(bytes: number): Buffer {
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=', 'base64');
@@ -41,7 +48,7 @@ type Delta = Record<string, MetricTotals>;
 /** Runs async actions one after another (the measured steps must not overlap). */
 const sequence = <T, R>(items: readonly T[], action: (item: T, index: number, previous: R | undefined) => Promise<R>): Promise<R | undefined> =>
   items.reduce<Promise<R | undefined>>(async (previous, item, index) => action(item, index, await previous), Promise.resolve(undefined));
-interface Step { step: string; elapsedMs: number; cpuUserMs: number; cpuSystemMs: number; rssMb: number; metrics: Delta; error?: string }
+interface Step { step: string; elapsedMs: number; cpuUserMs: number; cpuSystemMs: number; rssMb: number; peakRssMb: number; metrics: Delta; error?: string }
 const steps: Step[] = [];
 /** Times one user-visible step and records the operation counters it caused. */
 async function step<T>(name: string, action: () => Promise<T>): Promise<T> {
@@ -49,7 +56,9 @@ async function step<T>(name: string, action: () => Promise<T>): Promise<T> {
   const cpu = process.cpuUsage(), started = performance.now();
   const finish = async (error?: unknown): Promise<void> => {
     const elapsedMs = performance.now() - started, used = process.cpuUsage(cpu);
-    const entry: Step = { step: name, elapsedMs: Math.round(elapsedMs), cpuUserMs: Math.round(used.user / 1000), cpuSystemMs: Math.round(used.system / 1000), rssMb: Math.round(process.memoryUsage().rss / 1048576), metrics: metricsSnapshot(), ...(error === undefined ? {} : { error: (error instanceof Error ? error.message : JSON.stringify(error)).slice(0, 300) }) };
+    const entry: Step = { step: name, elapsedMs: Math.round(elapsedMs), cpuUserMs: Math.round(used.user / 1000), cpuSystemMs: Math.round(used.system / 1000), rssMb: Math.round(process.memoryUsage().rss / 1048576),
+      peakRssMb: Math.round(process.resourceUsage().maxRSS / 1024), metrics: metricsSnapshot(),
+      ...(error === undefined ? {} : { error: (error instanceof Error ? error.message : JSON.stringify(error)).slice(0, 300) }) };
     steps.push(entry);
     // Long runs keep every finished step even if a later step fails.
     if (values.progress) await appendFile(values.progress, JSON.stringify(entry) + '\n');
@@ -73,6 +82,11 @@ function scripted(images: readonly string[]) {
   return {
     async execute(context: AdapterContext): Promise<void> {
       await context.session('sourcebook-' + randomUUID());
+      if (messages) {
+        const at = (index: number) => Math.floor(index * transcript.length / messages);
+        const pieces = Array.from({ length: messages }, (_, i) => transcript.slice(at(i), at(i + 1)));
+        await step('agent.messages', () => sequence(pieces, text => context.emit({ type: 'message.delta', text })));
+      }
       const build = () => step('mcp.context.build', () => context.tool('context.build', {}) as Promise<Built>);
       const initial = await build();
       const targets = [0, 1, 2].map(sample => {
@@ -106,6 +120,26 @@ function scripted(images: readonly string[]) {
   };
 }
 
+// Inspect every integrated character after recording peak RSS, so verification is outside the measured workload.
+async function verifyCharacters(path: string, digests: string[]) {
+  const result = await loadProject(path);
+  const drafts = [...result.entities.values()].flatMap(entity => [...entity.revisions.values()])
+    .filter(record => record.meta.created_by.type === 'agent' && record.meta.title.startsWith('인물 '));
+  if (drafts.length !== digests.length) throw Error('Unexpected integrated character count');
+  let previous: { entity_id: string; revision_id: string } | undefined;
+  for (const [index, digest] of digests.entries()) {
+    const record = drafts.find(item => item.meta.title === '인물 ' + String(index + 1));
+    const image = 'assets/craft/' + digest + '.png';
+    if (!record || imageReferences(record.body)[0]?.path !== image || result.files.get(image)?.digest !== digest)
+      throw Error('Incorrect character image');
+    const target = record.meta.references[0]?.target;
+    if (record.meta.references.length !== (previous ? 1 : 0) ||
+        target?.entity_id !== previous?.entity_id || target?.revision_id !== previous?.revision_id)
+      throw Error('Incorrect companion pin');
+    previous = record.meta;
+  }
+}
+
 const home = await mkdtemp(join(tmpdir(), 'craft-sourcebook-scale-'));
 try {
   const root = join(home, 'novel'), appData = join(home, 'app');
@@ -114,7 +148,8 @@ try {
   const paths = Array.from({ length: chapters }, (_, n) => `manuscript/chapter-${String(n + 1).padStart(2, '0')}.md`);
   await Promise.all(paths.map((path, n) => writeFile(join(root, path), `# ${String(n + 1)}장\n\n${'국경 마을과 교역로의 이야기. '.repeat(800)}\n`)));
   const images = Array.from({ length: characters }, (_, n) => `illustrations/character-${String(n + 1)}.png`);
-  const digests = await Promise.all(images.map(async path => { const bytes = png(pngBytes); await writeFile(join(root, path), bytes); return createHash('sha256').update(bytes).digest('hex'); }));
+  const shared = values.shared ? png(pngBytes) : undefined;
+  const digests = await Promise.all(images.map(async path => { const bytes = shared ?? png(pngBytes); await writeFile(join(root, path), bytes); return createHash('sha256').update(bytes).digest('hex'); }));
   await commitAll(root, 'sourcebook fixture');
 
   const port = 4173, app = await createWebApp({ appData, port, agentAdapters: { fake: scripted(images) } });
@@ -132,10 +167,10 @@ try {
       return response.json<T>();
     };
     const source = await step('open.source', () => call<{ id: string }>('POST', '/api/projects/open', { root }));
-    const imported = await step('import.documents', () => call<{ choice: { id: string } }>('POST', '/api/library/import', { registrationId: source.id, paths, name: '설정집', narrative: true }));
+    const imported = await step('import.documents', () => call<{ choice: { id: string }; operation: { path: string } }>('POST', '/api/library/import', { registrationId: source.id, paths, name: '설정집', narrative: true }));
     const project = imported.choice.id;
     const run = await step('task.open', () => call<{ runId: string }>('POST', `/api/projects/${project}/tasks`, { goal: '설정집 인물 초안', baselineId: 'baseline_main' }));
-    const started = await call<AgentExecution>('POST', `/api/runs/${run.runId}/agents`, { provider: 'fake', prompt: '설정집 인물 6명을 초안으로 작성한다.' });
+    const started = await call<AgentExecution>('POST', `/api/runs/${run.runId}/agents`, { provider: 'fake', prompt: '설정집 인물 ' + String(characters) + '명을 초안으로 작성한다.' });
     const agentStarted = performance.now();
     const settle = async (current: AgentExecution): Promise<AgentExecution> => {
       if (['completed', 'failed', 'cancelled', 'interrupted'].includes(current.state)) return current;
@@ -145,6 +180,7 @@ try {
     const execution = await settle(started);
     const agentMs = Math.round(performance.now() - agentStarted);
     if (execution.state !== 'completed') throw new Error(`Agent run ${execution.state}: ${execution.code ?? ''}`);
+    if (execution.message !== transcript) throw new Error('Incomplete transcript');
     const manual = await step('review.open', () => call<{ proposals: { id: string }[] }>('GET', `/api/runs/${run.runId}/manual`));
     if (manual.proposals.length !== characters) throw new Error('Incorrect draft count');
     const prepared = await step('integration.prepare', () => call<{ id: string; token: string; diff: string }>('POST', `/api/runs/${run.runId}/integrations`, { requestId: randomUUID(), proposalIds: manual.proposals.map(value => value.id) }));
@@ -156,8 +192,10 @@ try {
     const image = await step('image.first', () => call<{ base64: string }>('GET', `/api/projects/${project}/images/${first}`));
     if (createHash('sha256').update(Buffer.from(image.base64, 'base64')).digest('hex') !== first) throw new Error('Image digest mismatch');
     await step('image.repeat', () => call('GET', `/api/projects/${project}/images/${second}`));
+    const maxRssMb = Math.round(process.resourceUsage().maxRSS / 1024);
+    await verifyCharacters(imported.operation.path, digests);
     console.log(JSON.stringify({ platform: process.platform, node: process.version, shape, chapters, characters, pngBytes,
       batch: values.batch, proposals: manual.proposals.length, diffBytes: Buffer.byteLength(prepared.diff), diffFiles: diffFiles.slice(0, 15), agentWallMs: agentMs,
-      maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024), steps }, null, 2));
+      messages, uniqueImages: new Set(digests).size, maxRssMb, steps }, null, 2));
   } finally { await app.close(); }
 } finally { await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }

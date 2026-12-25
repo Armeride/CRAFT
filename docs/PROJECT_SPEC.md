@@ -8,7 +8,7 @@
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
 - 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
 - [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
-- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~016E의 검증 범위를 확인한다. 017부터는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~017의 검증 범위를 확인한다. 018부터는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
 
 ### 주요 절 바로가기
 
@@ -977,6 +977,8 @@ pending 승인·질문은 run에 귀속되며 token·프로세스가 사라지�
 
 공통 이벤트: `run.started`, `message.delta`, `tool.started`, `tool.completed`, `approval.requested`, `input.requested`, `usage.updated`, `artifact.created`, `run.completed`, `run.failed`, `run.cancelled`. 사용량은 공급자가 제공하는 범위만 표시하고 구독 사용을 임의 달러 금액으로 환산하지 않는다.
 
+실행 이벤트와 화면 갱신 알림은 구분한다. 메시지와 사용량은 매번 저장하고 실행 화면에만 `agent.progress`로 알린다. 제안 생성과 실행 종료 등 작업을 다시 확인해야 하는 시점에는 `task.changed`로 알린다. [ADR-026](adr/026-streaming-and-image-budget.md)을 따른다.
+
 ### 12.3 Codex 연결
 
 기본은 설치된 Codex의 App Server 프로토콜이다. 공식 문서는 양방향 이벤트·승인·스킬 조회를 제공한다. 개발 시 설치 버전의 프로토콜 schema와 지원 메서드를 확인한다. 단발 작업의 fallback으로 `codex exec`를 검토할 수 있지만, 터미널 UI 화면 파싱을 주요 연결 방식으로 삼지 않는다.
@@ -1013,7 +1015,7 @@ App Server 연결부는 initialize, thread/turn, event stream, 요청 응답, in
 
 `project.validate`는 전체 분석을 유지한다. 기본 호출은 전문을 반환하고 `mode`가 `summary`이면 집계와 분석 지문을, `details`이면 진단·노드·업데이트·순환 요소·문맥 검사 내역을 페이지로 반환한다.
 
-[일괄 처리](tasks/014-agent-batches.md)는 1~32개 항목을 다룬다. 조회는 항목별 결과를 입력 순서대로 반환하고 제안은 요청 전체를 함께 검증·저장한다. 동일 요청을 재전송할 때는 같은 요청 ID와 내용을 사용한다.
+[일괄 처리](tasks/014-agent-batches.md)는 1~32개 항목을 다룬다. 조회는 항목별 결과를 입력 순서대로 반환하고 제안은 요청 전체를 함께 검증·저장한다. 동일 요청을 재전송할 때는 같은 요청 ID와 내용을 사용한다. [017](tasks/017-streaming-memory.md)부터 단건·묶음 제안 모두 요청당 고유 PNG 최대 8장, 원본 합계 최대 8 MiB로 제한한다. 상한을 넘기면 요청 전체를 거부한다.
 
 선택 범위가 있는 작가 실행에서는 `changes.propose`에 `edits` 1~12개를 보내며 전문 제안과 묶음 제안을 허용하지 않는다. 각 편집의 위치와 지문은 같은 실행·작업 상태에서 필터 없이 읽은 초안 구간과 일치해야 한다. 선택이 없는 작가 실행에서는 기존 전문·묶음 제안을 유지한다.
 

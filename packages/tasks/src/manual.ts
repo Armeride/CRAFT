@@ -13,7 +13,7 @@ import { loadCommittedProject } from '../../project-fs/src/git-baseline.js';
 import { TaskService } from './service.js';
 import { planSectionEdits } from './section-edits.js';
 import type { BoundSelection, DraftRead, EditRequest } from './section-contracts.js';
-import { planBatch } from './agent-batch.js';
+import { checkImageBudget, planBatch } from './agent-batch.js';
 import type { BatchBinding, BatchRequest, BatchResult } from './agent-batch.js';
 
 import type { ManualCommand, ManualResult, ManualInspection } from './manual-contracts.js';
@@ -154,6 +154,7 @@ export class ManualService {
       if (existing) { const record = rawObject<{ version: number; digest: string; result: ManualResult }>(snapshot.files, path); if (record.version !== 1 || record.digest !== digest) throw fileFailure('REQUEST_ID_REUSED', 'Request identity has different content', path); return { files: [], result: record.result }; }
       const task = rawObject<Task>(snapshot.files, `tasks/${run.taskId}/task.yaml`);
       const command = build(snapshot, task);
+      checkImageBudget([images], 'single');
       await this.assertPending(run.registrationId, task, snapshot, command.type === 'disposition' ? command.proposalId : undefined);
       const value = commandFiles(snapshot, task, command, agentId, images);
       prepareChanges(snapshot, { expectedSnapshot: snapshot.fingerprint, changes: value.files.map(file => ({ path: file.path, expectedDigest: snapshot.files.get(file.path)?.digest ?? null, content: file.text ?? Buffer.from(file.contentBase64, 'base64') })) });

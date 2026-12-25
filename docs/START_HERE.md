@@ -5,7 +5,7 @@ CRAFT는 소설과 게임 기획을 위한 로컬 우선 웹 앱이다. 사용�
 ## 먼저 확인할 것
 
 1. Windows x64의 PowerShell에서 `git status --short --branch`, `git log -1 --oneline --decorate`, `git diff --stat`, `git diff --cached --stat`으로 작업 기준과 기존 변경을 확인한다. 사용자가 지정한 기준을 유지하고 미커밋 변경을 보존한다.
-2. [구현 상태](IMPLEMENTATION_STATUS.md)에서 지원 범위와 한계를 확인한다. 에이전트 개선은 [공통 계획](AGENT_ROADMAP.md)과 [관련 작업 기록](tasks/README.md)을 읽는다. [016E 검토·복구 실증](tasks/016e-review-recovery.md) 다음은 [017 스트리밍·저장·이미지 메모리 최적화](tasks/017-streaming-memory.md)다. 계획 검토와 제품 구현, 실제 자료 이관은 별개 작업이다.
+2. [구현 상태](IMPLEMENTATION_STATUS.md)에서 지원 범위와 한계를 확인한다. 에이전트 개선은 [공통 계획](AGENT_ROADMAP.md)과 [관련 작업 기록](tasks/README.md)을 읽는다. [017 스트리밍·저장·이미지 메모리 최적화](tasks/017-streaming-memory.md) 다음은 [018 장기 결정과 근거 재사용](tasks/018-decision-reuse.md)이다. 계획 검토와 제품 구현, 실제 자료 이관은 별개 작업이다.
 3. [요구사항과 불변 조건](REQUIREMENTS.md)에서 변경에 해당하는 FR을 찾고 [명세](PROJECT_SPEC.md), [인수 시험표](IMPLEMENTATION_PLAN.md), 관련 [ADR](adr/)과 테스트를 대조한다. [초기 설계 검토](REVIEW_NOTES.md)는 결정 배경을 찾을 때 쓴다.
 4. [개발 환경](DEVELOPMENT.md)에 따라 설치하고 검증한다. 실제 공급자 호출은 사용자 동의 범위에서만 진행한다. 개발 저장소의 push와 PR은 [Git과 PR](../AGENTS.md#git과-pr) 규칙을 따른다.
 
