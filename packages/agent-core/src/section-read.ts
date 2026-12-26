@@ -2,6 +2,8 @@ import { canonicalJson } from "../../domain/src/canonical.js";
 import { type SectionIndex, pointCount } from "../../indexer/src/sections.js";
 import { fileFailure, hash } from "../../project-fs/src/files.js";
 import type { DraftRead } from "../../tasks/src/section-contracts.js";
+import type { ReadEvidence } from "../../tasks/src/review-history.js";
+export type { ReadEvidence } from "../../tasks/src/review-history.js";
 import type { ContextInputs } from "./brief.js";
 import { serializeToolResult } from "./metrics.js";
 
@@ -14,14 +16,6 @@ export interface SectionRequest {
   range?: { start: number; end: number };
   expectedSnapshot?: string;
   cursor?: string;
-}
-
-export interface ReadEvidence {
-  target: Pair | "draft";
-  bodyDigest: string;
-  start: number;
-  end: number;
-  digest: string;
 }
 
 const fail = (code: string) => fileFailure(code, "Cannot read the requested sections", "project.yaml");

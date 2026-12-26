@@ -124,6 +124,11 @@ details summary{cursor:pointer;line-height:1.8;font-size:.85em;color:var(--muted
 .draft-conflict .modal-controls{flex-wrap:wrap;margin-top:12px}
 .manual-workspace h2{font-size:18px}
 .manual-context,.new-manual-task{display:flex;align-items:end;gap:14px;flex-wrap:wrap;margin:16px 0}
+.output-checks{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.output-checks fieldset{display:grid;gap:8px;min-width:0;margin-block:10px;border:1px solid var(--line)}
+.output-checks select{width:100%;max-width:32rem;padding:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.output-checks summary{cursor:pointer;padding:6px 0}
+.output-checks p{max-width:54ch;line-height:1.5}
 .manual-context>label,.new-manual-task>label{flex:1;min-width:180px}
 .manual-workspace label,.library-panel label,.new-manual-task label{display:flex;flex-direction:column;gap:7px;font-size:12px;min-width:0}
 .manual-workspace input,.manual-workspace select,.manual-workspace textarea,.library-panel input:not([type=checkbox]),.library-panel textarea,.new-manual-task input{width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:9px;font:inherit}

@@ -22,7 +22,7 @@
 - [열람 범위](../../packages/agent-core/src/coverage.ts)는 baseline이 선택한 각 리비전, 연결 원문, 현재 작업 초안을 대상으로 한다. `basis`와 `working`은 따로 집계한다. 위치는 원문 코드 포인트의 반열린 구간이다.
 - `context.read`는 실제 반환한 구간만 합친다. `entity.get`과 `entity.getMany`의 성공한 원문, 기본 `context.build`에서 반환한 연결 원문·초안은 전문 열람으로 집계한다. 검색·선별·축약 응답·검증 요약과 공개문은 원문 열람을 증명하지 않는다. 열람은 도구가 자료를 반환했다는 뜻이다. 사람이 확인하거나 모델이 이해했는지는 별개다.
 - [구간 시험](../../packages/agent-core/src/section-read.test.ts)은 정렬·중첩·인접·중복 범위의 합집합, 잘린 페이지, 빈 문서, 바뀐 초안과 지문, 다른 관점·조회 기준을 확인한다. `summary.unreadDocuments`와 `summary.unreadRequired`는 각각 문서 전체와 선별한 필수 구간의 미열람 수다. `summary.missing`은 선별 호출별 누락·상한 초과·찾을 수 없는 대상의 합이다. 같은 누락이 반복 집계될 수 있다.
-- [복원 코드](../../packages/agent-core/src/review-history.ts)는 실행 시작 시점의 고정 Git 커밋에 있는 작업 출력 중 `agent-context-*.json`을 읽는다. 작업 ID, 원래 기준 커밋, baseline ID, 연결 원문, 실행별 입력 manifest의 기준 커밋을 대조한다. 필수 필드가 없는 옛 기록, 손상된 기록, 제한 관점 기록은 제외한다. 본문과 구간 지문을 다시 계산한다. 현재 초안이 달라지면 해당 초안을 다시 읽는다.
+- [복원 코드](../../packages/tasks/src/review-history.ts)는 실행 시작 시점의 고정 Git 커밋에 있는 작업 출력 중 `agent-context-*.json`을 읽는다. 작업 ID, 원래 기준 커밋, baseline ID, 연결 원문, 실행별 입력 manifest의 기준 커밋을 대조한다. 필수 필드가 없는 옛 기록, 손상된 기록, 제한 관점 기록은 제외한다. 본문과 구간 지문을 다시 계산한다. 현재 초안이 달라지면 해당 초안을 다시 읽는다.
 - [실행기 교체 시험](../../packages/agent-core/src/phase7.test.ts)에서 로컬 로그와 기존 색인이 없는 새 앱으로 Git 체크포인트를 옮겼다. 모의 Codex에서 모의 Claude로 바꿔 결정·열린 질문·다음 행동과 원문 첫 세 글자의 열람을 복원했다. 변경한 초안은 전부 미열람으로 남았고, 원문과 초안을 다시 읽은 뒤 미열람 문서 수는 0이었다. 새 실행의 수정에는 [015C](015c-section-edits.md)의 새 선택과 구간 열람이 필요하다.
 
 ## 합성 비교

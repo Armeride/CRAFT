@@ -1,10 +1,10 @@
 # 구현 단계와 인수 기준
 
-[명세 v1.4](PROJECT_SPEC.md#18-단계별-개발-계획)의 초기 단계 0~9는 구현과 로컬 인수를 거쳤다. 단계 번호는 기능의 의존 순서를 나타낸다. 이후의 [작업 번호](tasks/README.md)와 구분한다. 작업 010~019의 실제 지원 범위와 성능 한계는 [구현 상태](IMPLEMENTATION_STATUS.md)를 따른다.
+[명세 v1.4](PROJECT_SPEC.md#18-단계별-개발-계획)의 초기 단계 0~9는 구현과 로컬 인수를 거쳤다. 단계 번호는 기능의 의존 순서를 나타낸다. 이후의 [작업 번호](tasks/README.md)와 구분한다. 작업 010~020의 실제 지원 범위와 성능 한계는 [구현 상태](IMPLEMENTATION_STATUS.md)를 따른다.
 
 ## 후속 개선 순서
 
-[CRAFT 에이전트 개선 계획](AGENT_ROADMAP.md)에 작업별 통과 기준과 비교 방법을 기록한다. [019 검색 순위 개선](tasks/019-search-ranking.md)에 이어 [020 요청한 산출물과 근거 검증](tasks/020-output-validation.md)을 진행한다.
+[CRAFT 에이전트 개선 계획](AGENT_ROADMAP.md)에 작업별 통과 기준과 비교 방법을 기록한다. [020 요청한 산출물과 근거 검증](tasks/020-output-validation.md)에 이어 [021A 작업 인계와 후속 요청](tasks/021a-handoff.md)을 진행한다. 021B 평가가 끝나면 [독립 이전 시험](MIGRATION_TRIAL.md) 절차로 실제 자료를 검증한다.
 
 | 작업 | 목표 | 관련 요구 |
 |---|---|---|

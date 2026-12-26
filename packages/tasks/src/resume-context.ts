@@ -8,6 +8,7 @@ import { readResumeNotes } from "./resume-contracts.js";
 import type { ResumeContext, ResumeNotes } from "./resume-contracts.js";
 import type { TaskService } from "./service.js";
 import { decisionHistory } from "./decision-history.js";
+import { checkOutputs, outputPrefix, outputRequests } from "./output-checks.js";
 import type { ProjectSnapshot } from "../../domain/src/model.js";
 
 export async function resumeContext(
@@ -47,6 +48,9 @@ export async function resumeContext(
     decisionHistory(snapshot, task, getTarget),
   ]);
 
+  const checks = outputRequests(task);
+  const outputReport = checks.length ? checkOutputs(task, snapshot,
+    await loadCommittedProject(run.path, run.headCommit ?? run.basisCommit), await getTarget(), checks) : undefined;
   const results = task.outputs.filter(
     (path) =>
       path.startsWith(prefix + "agent-result-") && snapshot.files.has(path),
@@ -80,7 +84,8 @@ export async function resumeContext(
     decisionHistory: history,
     taskId: task.id,
     goal: task.goal,
-    acceptance: task.acceptance,
+    acceptance: task.acceptance.filter(item => !item.startsWith(outputPrefix)),
+    ...(outputReport ? { outputReport } : {}),
     originalBasis: task.base.commit,
     runBasis: run.basisCommit,
     currentTarget,

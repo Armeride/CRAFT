@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { issue } from "../../domain/src/analysis.js";
-import { checkpointReviews } from "./review-history.js";
+import { checkpointReviews } from "../../tasks/src/review-history.js";
 import { objectFile, textFile } from "../../project-fs/src/content.js";
 import { hash } from "../../project-fs/src/files.js";
 import { loadProject } from "../../project-fs/src/project.js";

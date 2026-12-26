@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BaselineAnalysis, Catalog, EntityDetail, ProjectChoice, ReverseResults, SearchResults, Session } from '../../server/contracts.js';
 import type { QueryEnvelope } from '../../../packages/indexer/src/types.js';
@@ -23,14 +23,14 @@ export function useWorkspace(initialPreferences: Preferences) {
   const [searchText, setSearchText] = useState(''), [searchTerm, setSearchTerm] = useState(''), [results, setResults] = useState<SearchResults | null>(null), [searching, setSearching] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false), [projectOpen, setProjectOpen] = useState(false), [projectPath, setProjectPath] = useState(''), [opening, setOpening] = useState(false);
   const [tab, setTab] = useState<DocumentTab>('content'), [showWorking, setShowWorking] = useState(false), [chatVisible, setChatVisible] = useState(false), [prompts, setPrompts] = useState<Record<string, string>>({}), [activeRun, setActiveRun] = useState<string | null>(null);
-  const searchInput = useRef<HTMLInputElement>(null), catalog = snapshot?.data ?? null, activeBaseline = baselineId || catalog?.project.default_baseline_id;
+  const catalog = snapshot?.data ?? null, activeBaseline = baselineId || catalog?.project.default_baseline_id;
   const drafts = useDrafts(projectId, activeBaseline, setError), work = selection ? drafts.forSource(selection.entity, selection.revision) : undefined;
   const promptKey = selection ? workingKey(projectId, activeBaseline ?? '', selection.entity, selection.revision) : '';
   useEffect(() => { let active = true; void session().then(value => { if (active) { setBoot(value); const saved = stored('craft.project'); setProjectId(value.projects.find(project => project.id === saved)?.id ?? value.projects[0]?.id ?? ''); } }).catch(setError); return () => { active = false; }; }, []);
   useEffect(() => { void i18n.changeLanguage(prefs.locale); document.documentElement.lang = prefs.locale; remember('craft.locale', prefs.locale); }, [prefs.locale, i18n]);
   useEffect(() => { document.title = catalog ? `${catalog.project.name} · CRAFT` : 'CRAFT'; }, [catalog]);
   useEffect(() => { const media = matchMedia('(max-width: 1100px)'); const change = () => setCompact(media.matches); media.addEventListener('change', change); return () => media.removeEventListener('change', change); }, []);
-  useEffect(() => { const shortcut = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key === 'k') { event.preventDefault(); searchInput.current?.focus(); } }; window.addEventListener('keydown', shortcut); return () => window.removeEventListener('keydown', shortcut); }, []);
+
   useEffect(() => { if (!drafts.dirty) return; const warn = (event: BeforeUnloadEvent) => event.preventDefault(); window.addEventListener('beforeunload', warn); return () => window.removeEventListener('beforeunload', warn); }, [drafts.dirty]);
   useEffect(() => {
     if (!projectId) return; let active = true; setLoading(true); setSnapshot(previous => previous ? { ...previous, freshness: 'stale' } : null); setError(null); setAnalysis(null); remember('craft.project', projectId);
@@ -57,5 +57,5 @@ export function useWorkspace(initialPreferences: Preferences) {
   const inspectorVisible = prefs.inspectorVisible && (!compact || mobileInfo);
   function updatePreference<K extends keyof Preferences>(key: K, value: Preferences[K]) { preferences.update(key, value); if (key === 'inspectorVisible') setMobileInfo(value as boolean); }
   function toggleInspector() { updatePreference('inspectorVisible', !inspectorVisible); }
-  return { boot, connection, addChoice: (value: ProjectChoice) => setBoot(previous => previous ? { ...previous, projects: [...previous.projects.filter(project => project.id !== value.id), value] } : previous), projectId, baselineId, setBaselineId, catalog, snapshot, analysis, selection, detail, reverse, page, collection, expanded, setExpanded, loading, reload: () => setRefresh(value => value + 1), error, setError, menu, setMenu, searchText, setSearchText, searchTerm, results, searching, searchInput, search, clearSearch, settingsOpen, setSettingsOpen, projectOpen, setProjectOpen, projectPath, setProjectPath, opening, openProject, tab, setTab, showWorking, setShowWorking, chatVisible, setChatVisible, prompt: prompts[promptKey] ?? '', setPrompt: (text: string) => setPrompts(previous => ({ ...previous, [promptKey]: text })), promptKey, activeRun, preferences, prefs, activeBaseline, drafts, work, openCategory, choose, startWorking, openRun, switchProject, goTo, inspectorVisible, updatePreference, toggleInspector };
+  return { boot, connection, addChoice: (value: ProjectChoice) => setBoot(previous => previous ? { ...previous, projects: [...previous.projects.filter(project => project.id !== value.id), value] } : previous), projectId, baselineId, setBaselineId, catalog, snapshot, analysis, selection, detail, reverse, page, collection, expanded, setExpanded, loading, reload: () => setRefresh(value => value + 1), error, setError, menu, setMenu, searchText, setSearchText, searchTerm, results, searching, search, clearSearch, settingsOpen, setSettingsOpen, projectOpen, setProjectOpen, projectPath, setProjectPath, opening, openProject, tab, setTab, showWorking, setShowWorking, chatVisible, setChatVisible, prompt: prompts[promptKey] ?? '', setPrompt: (text: string) => setPrompts(previous => ({ ...previous, [promptKey]: text })), promptKey, activeRun, preferences, prefs, activeBaseline, drafts, work, openCategory, choose, startWorking, openRun, switchProject, goTo, inspectorVisible, updatePreference, toggleInspector };
 }

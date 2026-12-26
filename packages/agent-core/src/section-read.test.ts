@@ -6,7 +6,7 @@ import { hash } from "../../project-fs/src/files.js";
 import { loadProject } from "../../project-fs/src/project.js";
 import type { ContextInputs } from "./brief.js";
 import { coveragePage, fullRead } from "./coverage.js";
-import type { ReviewReceipt } from "./review-history.js";
+import type { ReviewReceipt } from "../../tasks/src/review-history.js";
 import { serializeToolResult } from "./metrics.js";
 import { readSections, type SectionRequest } from "./section-read.js";
 

@@ -121,6 +121,7 @@ export async function registerAgentRoutes(
             path: text(4096),
             model: text(256),
             resumeTarget: { type: 'string', pattern: '^(?:[a-f0-9]{40}|[a-f0-9]{64})$' },
+            repairOutputs: { type: 'boolean' },
             skillKeys: { type: 'array', maxItems: 5, uniqueItems: true, items: text(100) },
             externalProfileId: text(48),
             perspective: { type: 'object', maxProperties: 3 },

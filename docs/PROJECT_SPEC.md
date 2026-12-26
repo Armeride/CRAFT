@@ -8,7 +8,7 @@
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
 - 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
 - [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
-- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~019의 검증 범위를 확인한다. 020부터는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~020의 검증 범위를 확인한다. 021A부터는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
 
 ### 주요 절 바로가기
 
@@ -737,6 +737,8 @@ v1 시간 모델은 작품 내 명시적 정렬 키 `world_tick`(정수)와 `eve
 의미 검색만으로 상태·정본을 판단하지 않는다. 한국어는 Unicode 정규화·별칭 정확 조회를 우선 제공하고 FTS5 tokenizer를 실제 원고로 검증한다. trigram을 사용하더라도 1~2글자 이름을 별도 ID/별칭 경로로 처리한다. 의미 검색은 MVP 필수가 아니며 embedding provider/version/chunking/content hash를 캐시 키에 포함한다.
 
 [019 검색 순위](tasks/019-search-ranking.md)는 일반 전문 검색에서 제목·별칭·소제목 일치를 우선한다. 원문을 지정한 작가용 근거 선별에서는 직접 연결과 검색어가 일치하는 역참조를 함께 반영한다. 순위는 검토·확정 상태나 접근 권한을 바꾸지 않는다. [ADR-028](adr/028-search-ranking.md)을 따른다.
+
+[020 요청한 산출물과 근거 검증](tasks/020-output-validation.md)은 새 수동 작업에서 명시한 제목·근거 리비전과 실제 제안·열람 구간을 대조한다. 등록된 계산만 검산하며 사용자 검토와 승인은 별도다. [ADR-029](adr/029-output-checks.md)를 따른다.
 
 ### 9.2 문맥 구성 순서
 

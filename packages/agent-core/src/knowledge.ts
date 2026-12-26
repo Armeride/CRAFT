@@ -26,7 +26,7 @@ import { readSections, type ReadEvidence, type SectionRequest } from "./section-
 import { buildBrief, type ContextInputs } from "./brief.js";
 import { loadCommittedProject } from "../../project-fs/src/git-baseline.js";
 import { coveragePage, fullRead, fullRevisionReads } from "./coverage.js";
-import { checkpointReviews, type ReviewReceipt } from "./review-history.js";
+import { checkpointReviews, type ReviewReceipt } from "../../tasks/src/review-history.js";
 import { validationPage } from "./reports.js";
 
 const identifier = { type: "string", pattern: "^[a-z][a-z0-9_-]{0,255}$" };

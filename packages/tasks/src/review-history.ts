@@ -3,8 +3,13 @@ import { canonicalJson } from "../../domain/src/canonical.js";
 import type { ProjectSnapshot } from "../../domain/src/model.js";
 import { rawObject } from "../../project-fs/src/content.js";
 import type { ContextManifest, Task } from "../../schema/src/generated.js";
-import type { AgentExecution } from "./contracts.js";
-import type { ReadEvidence } from "./section-read.js";
+import type { Target, Range } from "./section-contracts.js";
+
+export interface ReadEvidence extends Range {
+  target: Target | "draft";
+  bodyDigest: string;
+  digest: string;
+}
 
 // Deliberately exclude edit grants, tool input and arbitrary response text.
 export interface ReviewReceipt {
@@ -26,7 +31,7 @@ interface SavedReview {
   runId: string;
   basisCommit: string;
   baselineId: string;
-  source: AgentExecution["source"];
+  source: Target | null;
   receipts: ReviewReceipt[];
 }
 
@@ -59,7 +64,7 @@ function parse(text: string) {
   return undefined;
 }
 
-function matches(saved: SavedReview, task: Task, source: AgentExecution["source"], bases: Map<string, string>) {
+function matches(saved: SavedReview, task: Task, source: Target | null, bases: Map<string, string>) {
   return saved.taskId === task.id && saved.originalBasis === task.base.commit &&
     saved.baselineId === task.base.baseline_id && canonicalJson(saved.source) === canonicalJson(source) &&
     bases.get(saved.runId) === "git:" + saved.basisCommit;
@@ -76,7 +81,7 @@ function committedBases(snapshot: ProjectSnapshot, root: string) {
   return bases;
 }
 
-export function checkpointReviews(snapshot: ProjectSnapshot, taskId: string, source: AgentExecution["source"], executionId?: string) {
+export function checkpointReviews(snapshot: ProjectSnapshot, taskId: string, source: Target | null, executionId?: string) {
   const root = "tasks/" + taskId + "/";
   const task = rawObject<Task>(snapshot.files, root + "task.yaml");
   const bases = committedBases(snapshot, root);

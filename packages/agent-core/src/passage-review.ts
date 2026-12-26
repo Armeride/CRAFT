@@ -2,7 +2,7 @@ import { loadCommittedProject } from "../../project-fs/src/git-baseline.js";
 import type { TaskService } from "../../tasks/src/service.js";
 import { AgentError, type AgentExecution, type PassageReview } from "./contracts.js";
 import { reviewCoverage } from "./coverage.js";
-import { checkpointReviews } from "./review-history.js";
+import { checkpointReviews } from "../../tasks/src/review-history.js";
 
 function extract(text: string, proposal: string, start: number, end: number) {
   const points = Array.from(text);

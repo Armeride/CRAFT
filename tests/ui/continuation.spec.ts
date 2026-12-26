@@ -1,5 +1,22 @@
 import { test, expect } from "@playwright/test";
 
+test("checks a named output only when requested", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "작업 초안", exact: true }).click();
+  await page.getByRole("textbox", { name: "작업 목표", exact: true }).fill("산출물 누락 확인");
+  await page.locator("summary").filter({ hasText: "산출물 검사 설정" }).click();
+  await page.getByRole("button", { name: "산출물 추가" }).click();
+  const create = page.getByRole("button", { name: "새 수동 작업", exact: true });
+  await expect(create).toBeDisabled();
+  await page.getByRole("textbox", { name: "요청한 제안 제목" }).fill("항구 설정집");
+  await create.click();
+  await page.locator(".legacy-editor summary").filter({ hasText: /^AI 실행$/ }).click();
+  const report = page.getByRole("region", { name: "산출물 검사" });
+  await expect(report).toContainText("항구 설정집");
+  await expect(report).toContainText("제안 누락");
+  await expect(report).toContainText("미해결 1건");
+});
+
 test("shows one AI panel when switching between saved drafts", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "작업 초안", exact: true }).click();

@@ -225,13 +225,14 @@ export function AgentPanel({
     return () => { activePin.current = undefined; };
   }, [pin, stale]);
 
-  async function start() {
+  async function start(repairOutputs = false) {
     if (stale || !provider || !prompt.trim()) return;
     setBusy(true);
     const input = {
       provider,
       prompt: prompt.trim(),
       ...preparation.input,
+      ...(repairOutputs ? { repairOutputs } : {}),
       ...(pin ? { selection: pin.selection } : {}),
       ...(path.trim() ? { path: path.trim() } : {}),
       ...(model.trim() ? { model: model.trim() } : {}),
@@ -371,6 +372,10 @@ export function AgentPanel({
       >
         {t(busy ? "agent.starting" : "agent.start")}
       </button>
+      {preparation.context?.outputReport?.repair === "available" && !pin && !preparation.profile &&
+        <button className="secondary-button" disabled={busy || running || !prompt.trim() || !preparation.ready ||
+          !installation?.available || installation.authentication === "unauthenticated"}
+          onClick={() => { void start(true); }}>{t("output.repair")}</button>}
       {executions.map((execution) => {
         const usage = execution.metrics?.usage ?? execution.events.findLast(
           (event) => event.type === "usage.updated",

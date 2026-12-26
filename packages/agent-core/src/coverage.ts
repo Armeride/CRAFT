@@ -4,7 +4,7 @@ import { pointCount } from "../../indexer/src/sections.js";
 import { fileFailure, hash } from "../../project-fs/src/files.js";
 import type { ContextInputs } from "./brief.js";
 import { reportPage } from "./reports.js";
-import type { ReviewReceipt } from "./review-history.js";
+import type { ReviewReceipt } from "../../tasks/src/review-history.js";
 import type { ReadEvidence } from "./section-read.js";
 
 type Span = { start: number; end: number };
