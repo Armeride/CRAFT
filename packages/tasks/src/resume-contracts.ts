@@ -1,3 +1,22 @@
+import type { Review } from "../../schema/src/generated.js";
+
+export interface DecisionRecord {
+  taskId: string;
+  proposalId: string;
+  reviewId: string;
+  reviewedAt: string;
+  outcome: Review["outcome"];
+  entityId: string;
+  revisionId: string;
+  title: string;
+  integrated: boolean;
+  workingRevision: string | null;
+  targetRevision: string | null;
+  evidence: "matched" | "subject" | "source" | "selection" | "baseline" | "missing";
+  sources: string[];
+  omittedSources: number;
+}
+
 export interface ResumeNotes {
   decisions: string[];
   openQuestions: string[];
@@ -5,6 +24,7 @@ export interface ResumeNotes {
 }
 
 export interface ResumeContext extends ResumeNotes {
+  decisionHistory: { rows: DecisionRecord[]; omitted: number };
   taskId: string;
   goal: string;
   acceptance: string[];

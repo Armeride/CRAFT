@@ -17,6 +17,8 @@ import {
   semanticDigest,
 } from "../../project-fs/src/changes.js";
 import { registerLocal } from "../../tasks/src/projects.js";
+import { ManualService } from "../../tasks/src/manual.js";
+import { resumeContext } from "../../tasks/src/resume-context.js";
 import type { ProviderId } from "./contracts.js";
 import type { Perspective } from "../../domain/src/story-contracts.js";
 
@@ -46,7 +48,7 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
           expect(await readdir(context.cwd)).toEqual([]);
           expect(context.prompt).toContain("왕궁에 비밀 통로가 있다.");
           expect(context.prompt).not.toMatch(
-            /UNPUBLISHED|ent_passage|entity_worktree_only/,
+            /UNPUBLISHED|ent_passage|entity_worktree_only|decisionHistory|review_pov_reveal/,
           );
           const canUse = claudePermissionHandler(context);
           const permission = {
@@ -155,6 +157,21 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
     await commitFixture(f.root);
     const registered = await registerLocal(f.app, f.root);
     const run = await service.tasks.start(registered.id, { goal: "POV draft" });
+    const manual = new ManualService(f.app);
+    const pin = await manual.execute(run.runId, (await service.tasks.project(run.runId)).fingerprint, randomUUID(), {
+      type: "revision", value: {
+        entityId: "ent_passage", parentRevision: "rev_passage_a", title: "UNPUBLISHED_TITLE", body: secret,
+        status: "draft", scope: {}, extensions: fact.meta.extensions, references: [], tags: [],
+        baselineId: ready.project.default_baseline_id, select: false,
+      },
+    });
+    if (!pin.revisionId) throw Error("Expected a private revision");
+    await manual.execute(run.runId, (await service.tasks.project(run.runId)).fingerprint, randomUUID(), {
+      type: "review", entityId: "ent_passage", revisionId: pin.revisionId, outcome: "accepted",
+    });
+    expect((await resumeContext(service.tasks, run.runId)).decisionHistory.rows[0]).toMatchObject({
+      title: "UNPUBLISHED_TITLE", sources: ["ent_passage/rev_passage_a"],
+    });
     await service.tasks.saveDraft(
       run.runId,
       "ui-draft.md",

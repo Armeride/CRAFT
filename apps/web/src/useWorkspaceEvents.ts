@@ -65,7 +65,9 @@ export function useWorkspaceEvents(projectId: string, refresh: () => void) {
         refreshTimer = setTimeout(() => { latest.current(); }, 150);
       }
       const detail = event.runId ?? '';
-      if (event.type === 'agent.progress') {
+      if (event.type === 'project.changed') {
+        window.dispatchEvent(new CustomEvent('craft:target-change', { detail: '' }));
+      } else if (event.type === 'agent.progress') {
         window.dispatchEvent(new CustomEvent('craft:agent-progress', { detail }));
       } else if (event.type === 'task.changed' || event.type === 'sync.required') {
         window.dispatchEvent(new CustomEvent('craft:task-change', { detail }));

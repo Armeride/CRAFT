@@ -7,6 +7,8 @@ import { externalOperations } from "./external-records.js";
 import { readResumeNotes } from "./resume-contracts.js";
 import type { ResumeContext, ResumeNotes } from "./resume-contracts.js";
 import type { TaskService } from "./service.js";
+import { decisionHistory } from "./decision-history.js";
+import type { ProjectSnapshot } from "../../domain/src/model.js";
 
 export async function resumeContext(
   tasks: TaskService,
@@ -38,10 +40,12 @@ export async function resumeContext(
     "--end-of-options",
     ref + "^{commit}",
   ]);
-  const changedInputs =
-    currentTarget === task.base.commit
-      ? []
-      : await compareInputs(registration.root, task, currentTarget);
+  let target: Promise<ProjectSnapshot> | undefined;
+  const getTarget = () => target ??= loadCommittedProject(registration.root, currentTarget);
+  const [changedInputs, history] = await Promise.all([
+    currentTarget === task.base.commit ? [] : compareInputs(registration.root, task, getTarget()),
+    decisionHistory(snapshot, task, getTarget),
+  ]);
 
   const results = task.outputs.filter(
     (path) =>
@@ -73,6 +77,7 @@ export async function resumeContext(
   }
   return {
     ...notes,
+    decisionHistory: history,
     taskId: task.id,
     goal: task.goal,
     acceptance: task.acceptance,
@@ -96,11 +101,11 @@ export async function resumeContext(
 async function compareInputs(
   root: string,
   task: Task,
-  target: string,
+  target: Promise<ProjectSnapshot>,
 ): Promise<ResumeContext["changedInputs"]> {
   const [original, current] = await Promise.all([
     loadCommittedProject(root, task.base.commit),
-    loadCommittedProject(root, target),
+    target,
   ]);
   const before =
     original.baselines.get(task.base.baseline_id)?.value.selected ?? {};

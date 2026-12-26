@@ -78,23 +78,27 @@ export function proposalRows(snapshot: ProjectSnapshot, proposals: Proposal[]): 
   });
 }
 
+export function reviewMatches(snapshot: ProjectSnapshot, review: Review, baseline: Baseline) {
+  const { entity_id, revision_id } = review.subject;
+  try {
+    const { scope } = lookup(snapshot, review.subject).meta;
+    return review.reviewer.type === 'user' && review.semantic_model_version === 1 &&
+      reviewCovers(review.scope, scope, baseline.scope) &&
+      review.subject_semantic_digest === semanticDigest(snapshot, entity_id, revision_id) &&
+      review.dependency_manifest_digest === dependencyManifestDigest(snapshot, entity_id, revision_id);
+  } catch {
+    // Unknown semantic models cannot establish whether a decision still applies.
+    return false;
+  }
+}
+
 function decisions(snapshot: ProjectSnapshot, record: RevisionRecord, baseline: Baseline) {
-  const { entity_id, revision_id, scope } = record.meta;
   const result: ProposalDetail['decisions'] = [];
   for (const path of snapshot.documents.keys()) {
     if (!path.startsWith('reviews/')) continue;
     const review = rawObject<Review>(snapshot.files, path);
     if (key(review.subject) !== key(record.meta)) continue;
-    let current = false;
-    try {
-      current = review.reviewer.type === 'user' && review.semantic_model_version === 1 &&
-        reviewCovers(review.scope, scope, baseline.scope) &&
-        review.subject_semantic_digest === semanticDigest(snapshot, entity_id, revision_id) &&
-        review.dependency_manifest_digest === dependencyManifestDigest(snapshot, entity_id, revision_id);
-    } catch {
-      // Unknown semantic models cannot establish whether a decision still applies.
-    }
-    result.push({ review, current });
+    result.push({ review, current: reviewMatches(snapshot, review, baseline) });
   }
   return result.sort((a, b) => b.review.created_at.localeCompare(a.review.created_at));
 }

@@ -43,6 +43,13 @@ test('browse sibling proposals without replacing the editor and recover the chos
   await panel.getByRole('combobox', { name: '검토 결과' }).selectOption('changes_requested');
   await panel.getByRole('button', { name: '이 제안에 검토 기록' }).click();
   await expect(panel.getByText('입력 일치', { exact: false }).first()).toBeVisible({ timeout: 30000 });
+  const history = page.locator('.decision-history');
+  await page.locator('summary').filter({ hasText: /^AI 실행$/ }).click();
+  await page.locator('summary').filter({ hasText: /^이어갈 작업$/ }).click();
+  await expect(history.locator('summary')).toContainText('첫째 대안 · 수정 요청 · 제안 미통합 · 기준에 미반영 · 근거 미확인 · 기준 선택 변경');
+  await history.locator('summary').click();
+  await expect(history).toContainText(pin);
+  await page.locator('summary').filter({ hasText: /^AI 실행$/ }).click();
   const second = await chooser.locator('option').filter({ hasText: '둘째 대안' }).getAttribute('value');
   if (!second) throw Error('Missing second alternative');
   await editor.fill('보존할 사용자 수정');
@@ -73,6 +80,10 @@ test('browse sibling proposals without replacing the editor and recover the chos
   await page.locator('.saved-work-list').getByRole('button').filter({ hasText: goal }).click();
   await expect(panel.getByRole('combobox', { name: 'Proposal to inspect' })).toHaveValue(first);
   await expect(panel.locator('article')).toContainText('Inputs match');
+  await page.locator('summary').filter({ hasText: /^AI execution$/ }).click();
+  await page.locator('summary').filter({ hasText: /^Continue this task$/ }).click();
+  await expect(history.locator('summary')).toContainText('Request changes · Proposal not integrated · Not selected in target baseline · Unverified · baseline selection changed');
+  await page.locator('summary').filter({ hasText: /^AI execution$/ }).click();
   await expect(page.getByRole('textbox', { name: 'Draft content' })).toHaveValue('보존할 사용자 수정');
   await expect(disposition).toHaveValue('rework');
   await button('Prepare integration diff').click();

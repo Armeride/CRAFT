@@ -8,7 +8,7 @@
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
 - 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
 - [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
-- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~017의 검증 범위를 확인한다. 018부터는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~018의 검증 범위를 확인한다. 019부터는 [에이전트 개선 계획](AGENT_ROADMAP.md)에서 다룬다.
 
 ### 주요 절 바로가기
 
@@ -753,6 +753,8 @@ context manifest에는 요소 ID/리비전/anchor, 본문 지문, baseline Git s
 [015D](tasks/015d-evidence-selection.md)의 `knowledge.search`에 `evidence`를 지정하면 장면 시점, 고정 원문 또는 게임 규칙의 적용 범위에 맞춰 필수 근거와 일반 관련 자료를 나눈다. [ADR-020](adr/020-evidence-selection.md)에 따라 고정 대상·구간·지문·이유와 누락을 열람 기록과 분리한다. 인물·독자 관점에서는 실행에서 허용한 공개 표현에만 위치와 지문을 부여한다.
 
 ### 9.3 재개 계약
+
+[018 결정 이력](tasks/018-decision-reuse.md)은 새 리비전을 만든 제안과 사용자의 검토 기록을 대조한다. [ADR-027](adr/027-decision-reuse.md)에 따라 수락 여부, 통합 대상의 소비 기록, 현재 기준의 선택을 각각 표시한다. 원래 근거를 확인할 수 없으면 미확인 사유를 남긴다. 관점 제한 실행에는 이력을 전달하지 않는다.
 
 `resume`는 CLI 세션 ID만 여는 기능이 아니다. 작업 목표, 기준, 마지막 결과, 결정, 미해결 질문, 다음 행동을 복원한다.
 

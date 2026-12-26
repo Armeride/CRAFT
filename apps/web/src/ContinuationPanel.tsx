@@ -55,10 +55,12 @@ export function useContinuation(
       }, 150);
     };
     window.addEventListener("craft:task-change", refresh);
+    window.addEventListener("craft:target-change", refresh);
     return () => {
       active = false;
       clearTimeout(timer);
       window.removeEventListener("craft:task-change", refresh);
+      window.removeEventListener("craft:target-change", refresh);
     };
   }, [runId, path, report]);
   return {
@@ -175,6 +177,35 @@ function ProfileForm({
   );
 }
 
+function DecisionHistory({ context }: { readonly context: ResumeContext }) {
+  const { t } = useTranslation();
+  const { rows, omitted } = context.decisionHistory;
+  if (!rows.length) return null;
+  return (
+    <section className="decision-history" aria-label={t("resume.history")}>
+      <h4>{t("resume.history")}</h4>
+      <p>{t("resume.historyHint")} <code>{context.baselineId}</code></p>
+      {rows.map(row => (
+        <details key={row.proposalId + "/" + row.reviewId}>
+          <summary>
+            {row.title || row.entityId} · {t("manual.outcome." + row.outcome)} ·{" "}
+            {t(row.integrated ? "resume.integrated" : "resume.notIntegrated")} ·{" "}
+            <strong>{t(row.revisionId === row.targetRevision ? "resume.applied" : "resume.unapplied")}</strong>
+            {" · "}{t("resume.evidence." + row.evidence)}
+          </summary>
+          <p>{t("resume.reviewPin")} <code>{row.entityId}/{row.revisionId}</code></p>
+          <p>{t("resume.workingPin")} <code>{row.workingRevision ?? "—"}</code></p>
+          <p>{t("resume.current")} <code>{row.targetRevision ?? "—"}</code></p>
+          {row.sources.length > 0 && <p>{t("resume.sources")} <code>{row.sources.join(", ")}</code>
+            {row.omittedSources > 0 && t("resume.omitted", { count: row.omittedSources })}</p>}
+          <p><time dateTime={row.reviewedAt}>{row.reviewedAt}</time> · <code>{row.taskId} / {row.proposalId} / {row.reviewId}</code></p>
+        </details>
+      ))}
+      {omitted > 0 && <p>{t("resume.omitted", { count: omitted })}</p>}
+    </section>
+  );
+}
+
 export function ContinuationPanel({
   preparation,
   report,
@@ -241,6 +272,7 @@ export function ContinuationPanel({
           </label>
         </section>
       )}
+      <DecisionHistory context={context} />
       {context.previous && (
         <details>
           <summary>
