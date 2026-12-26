@@ -1,8 +1,8 @@
 # 구현 상태
 
-2026-12-26 · `codex/agent-metrics`의 [017](tasks/017-streaming-memory.md) 커밋 `2ec563e`를 기준으로 [018 장기 결정과 근거 재사용](tasks/018-decision-reuse.md)을 진행했다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
+2026-12-26 · `codex/agent-metrics`의 [018](tasks/018-decision-reuse.md) 커밋 `f222a68`을 기준으로 [019 검색 순위 개선](tasks/019-search-ranking.md)을 진행했다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
 
-**다음 개발 작업은 [019 검색 순위 개선](tasks/019-search-ranking.md)이다.** [에이전트 개선 계획](AGENT_ROADMAP.md)은 소설·설정집·게임에 공통으로 적용한다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 원본 대응을 읽기 전용으로 검사했다. 실제 이관은 진행하지 않았다.
+**다음 개발 작업은 [020 요청한 산출물과 근거 검증](tasks/020-output-validation.md)이다.** [에이전트 개선 계획](AGENT_ROADMAP.md)은 소설·설정집·게임에 공통으로 적용한다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 원본 대응을 읽기 전용으로 검사했다. 실제 이관은 진행하지 않았다.
 
 ## 지원 범위
 
@@ -29,6 +29,7 @@
 | [016E 검토·복구 실증](tasks/016e-review-recovery.md) | 소설·설정집·게임 기획을 개별 Git 저장소에서 가져와 제안을 검토하고 선택 통합한다. 색인을 다시 만든 뒤 검색 결과와 원문·진단을 대조하고 기존 작업을 다시 연다. |
 | [017 스트리밍·저장·이미지 메모리 최적화](tasks/017-streaming-memory.md) | 진행 알림이 실행 화면만 갱신한다. 같은 PNG의 인코딩을 재사용하고 제안 요청마다 고유 PNG 8장·합계 8 MiB까지 허용한다. |
 | [018 장기 결정과 근거 재사용](tasks/018-decision-reuse.md) | 작성자용 재개 화면에서 사용자 검토·통합·실제 선택을 비교한다. 원래 근거를 확인하지 못하면 이유를 표시한다. |
+| [019 검색 순위 개선](tasks/019-search-ranking.md) | 제목·별칭·소제목과 원문 관계를 반영한다. 추가 설정집 시험 두 건에서 관련 자료 3개와 5개가 각각 상위 10개에 들었다. 의미 검색은 미도입이다. |
 
 ## 검증 근거와 남은 한계
 

@@ -19,7 +19,7 @@
 - **설정집**은 고정 출처에서 참조, 요소·리비전 식별자, 제목과 별칭을 확인한다. 연결된 결정도 선별하되 검토가 유효하고 차단 사유가 없는 승인본만 `confirmed`로 표시한다. 초안이나 검토가 필요한 자료는 `provisional`로 남긴다.
 - **게임**은 [게임 조회](../../packages/domain/src/game.ts)와 같은 조건에서 선택된 규칙의 고정 리비전, 매개변수 정의와 별칭 기호, 그 판에 대응하는 관찰 자료를 확인한다. 검색어가 들어간 본문 행 뒤에 번호를 붙인 계산 단계가 이어지면 원래 순서로 한 구간에 담는다. 과거 판 비교와 교체 관계는 필수 의존성으로 확장하지 않는다.
 
-[선별 결과](../../packages/indexer/src/evidence.ts)의 `required`는 최대 32개다. `related`는 역참조, 별칭 일치, 제목 포함, 본문 포함 순으로 최대 10개다. 같은 리비전과 앵커의 선택 이유는 합친다. `omitted.missing`은 사용할 수 없는 고정 참조, 구간 없음, 시점 문제 또는 공개문 일치 없음 등을 최대 32건 담는다. 추가 누락 수는 `moreMissing`, 순위 상한을 넘은 수는 `omitted.required`와 `omitted.related`로 알린다.
+[선별 결과](../../packages/indexer/src/evidence.ts)의 `required`는 최대 32개다. `related`는 최대 10개다. 015D 당시 역참조, 별칭 일치, 제목 포함, 본문 포함 순이었으며 [019](019-search-ranking.md)에서 제목·별칭과 소제목, 직접 연결과 역참조 일치를 반영하도록 변경했다. 같은 리비전과 앵커의 선택 이유는 합친다. `omitted.missing`은 사용할 수 없는 고정 참조, 구간 없음, 시점 문제 또는 공개문 일치 없음 등을 최대 32건 담는다. 추가 누락 수는 `moreMissing`, 순위 상한을 넘은 수는 `omitted.required`와 `omitted.related`로 알린다.
 
 [조회 기록](../../packages/agent-core/src/knowledge.ts)은 기준·출처 커밋과 스냅샷, 검색 조건, 결과 지문을 고정한다. `selection`은 각 대상, 본문 지문, 코드 포인트 범위 `[start, end)`, 구간 지문과 선택 이유를 보존한다. 작가는 `context.read`로 다시 읽어 `sections`에 실제 반환 범위를 남긴다. 선별만으로는 `draftRange`가 생기지 않는다.
 

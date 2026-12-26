@@ -79,6 +79,8 @@ releaseEligible에는 직접 approved뿐 아니라 고정 subject의 user review
 
 ID/제목/별칭은 검색용 NFC로 정규화하고 원문은 변경하지 않는다. auto 모드의 1~2 code point는 exact 이름/별칭 경로, 3 이상은 literal FTS5 trigram 경로다. 짧은 본문 substring은 명시 text 모드의 bounded fallback이다. SQL은 parameter binding하고 FTS 입력은 literal 인용한다. [SQLite trigram 문서](https://www.sqlite.org/fts5.html#the_trigram_tokenizer)의 짧은 검색어 한계를 보완한 선택이다.
 
+[019 순위 규칙](adr/028-search-ranking.md)은 기존 색인을 사용한다. 이름 정확 조회 후 전문 후보는 제목·별칭 일치, 제목·별칭 포함, 소제목 포함, 본문 포함 순으로 묶는다. 각 그룹 안에서는 SQLite의 순서를 유지한다. 범위 밖 자료를 제외하고 중복을 제거한 뒤 요청한 개수까지 반환한다.
+
 검색은 기본 baseline 선택만 반환한다. history/files를 켜야 과거 revision/working file이 포함된다. hit에는 전체 body/meta를 싣지 않고 최대 200 code point의 snippet과 요약만 반환한다. NFC 검색 위치를 원문 grapheme 위치로 매핑해 NFD/emoji에서도 원문을 보존한다. 정확한 전체 원문은 exact로 읽는다. 인물·독자 관점에서는 허용된 공개 표현만 검색·조회한다. [관점별 범위](DOMAIN_WORKFLOW.md#장면과-관점)를 따른다.
 
 빌드 후 독립 사용자 Git 프로젝트를 등록한다. 꺾쇠 부분은 실제 ID로 바꾼다.

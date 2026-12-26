@@ -5,9 +5,9 @@ import { readStoryQuery, storyContext } from "../../domain/src/story.js";
 import { gameContext } from "../../domain/src/game.js";
 import { hash } from "../../project-fs/src/files.js";
 import { SectionIndex } from "./sections.js";
+import { lexicalMatch, normalize } from "./search-ranking.js";
 import { isRevisionPair } from "./types.js";
 
-const normalize = (text: string) => text.normalize("NFC").toLowerCase();
 function symbols(text: string) {
   const body = normalize(text);
   // Korean particles may follow a Latin parameter or entity ID without a space.
@@ -16,7 +16,7 @@ function symbols(text: string) {
   return names;
 }
 type Reason = "source" | "scene" | "character" | "state" | "knowledge" | "fact" | "disclosure" |
-  "reference" | "decision" | "observation" | "reverse" | "identifier" | "alias" | "parameter" | "title" | "text";
+  "reference" | "decision" | "observation" | "reverse" | "identifier" | "alias" | "parameter" | "title" | "heading" | "text";
 interface Candidate {
   target: { entityId: string; revisionId: string };
   kind: string;
@@ -53,6 +53,16 @@ function* matchingRows(index: SectionIndex, digest: string, body: string, term: 
     }
     previous = matches ? undefined : row;
   }
+}
+
+function headingPassage(index: SectionIndex, digest: string, body: string, term: string) {
+  let first;
+  for (const { row, matches } of matchingRows(index, digest, body, term)) {
+    if (!matches) continue;
+    if (/^ {0,3}#{1,6}[ \t]/.test(row.text)) return row;
+    first ??= row;
+  }
+  return first;
 }
 
 function passage(index: SectionIndex, digest: string, body: string, term: string, anchor?: string) {
@@ -144,7 +154,9 @@ class AuthorRanking extends Ranking {
       this.missing.push({ target, reason: "unavailable" });
       return;
     }
-    const row = passage(this.index, file.digest, record.body, term, target.anchor_id);
+    const row = reason === "heading" && !target.anchor_id
+      ? headingPassage(this.index, file.digest, record.body, term)
+      : passage(this.index, file.digest, record.body, term, target.anchor_id);
     if (!row) {
       this.missing.push({ target, reason: "no_section" });
       return;
@@ -156,11 +168,11 @@ class AuthorRanking extends Ranking {
     });
   }
 
-  match(record: RevisionRecord) {
+  match(record: RevisionRecord, reverse = false) {
     const target = targetOf(record);
-    if (record.meta.aliases?.some(name => normalize(name) === this.term)) this.pin(target, "alias", 80);
-    else if (normalize(record.meta.title).includes(this.term)) this.pin(target, "title", 60);
-    else if (normalize(record.body).includes(this.term)) this.pin(target, "text", 40);
+    const hit = lexicalMatch(record, this.term);
+    if (reverse) this.pin(target, "reverse", 20);
+    if (hit) this.pin(target, hit.reason, reverse ? Math.min(99, hit.score + 10) : hit.score);
   }
 }
 
@@ -199,11 +211,10 @@ function expand(ranking: AuthorRanking, source: RevisionRecord, record: Revision
   if (words.has(normalize(record.meta.title))) ranking.pin(target, "title");
   const alias = record.meta.aliases?.find(value => words.has(normalize(value)));
   if (alias) ranking.pin(target, "alias", 100, normalize(alias));
-  if (record.references.some(ref => targetEquals(ref.value.target, targetOf(source)))) {
-    if (ranking.kind(record) === "decision") ranking.pin(target, "decision");
-    else ranking.pin(target, "reverse", 90);
-  }
-  ranking.match(record);
+  const reverse = record.references.some(ref => targetEquals(ref.value.target, targetOf(source)));
+  const decision = reverse && ranking.kind(record) === "decision";
+  if (decision) ranking.pin(target, "decision");
+  ranking.match(record, reverse && !decision);
 }
 
 function gameEvidence(ranking: AuthorRanking, source: RevisionRecord, words: Set<string>) {
@@ -247,6 +258,7 @@ function pinReferences(ranking: AuthorRanking, source: RevisionRecord) {
     if (record && ranking.kind(record) === "decision") ranking.pin(value.target, "decision");
     else if (value.relation !== "related_to" || source.body.includes("[[ref:" + value.reference_id + "]]"))
       ranking.pin(value.target, "reference");
+    else if (record) ranking.pin(value.target, "reference", 70);
   }
 }
 

@@ -1257,7 +1257,7 @@
   },
   "packages/indexer/src/worker.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
+      "count": 14
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 6
@@ -1290,7 +1290,7 @@
       "count": 5
     },
     "sonarjs/no-unenclosed-multiline-block": {
-      "count": 8
+      "count": 6
     }
   },
   "packages/migrations/src/engine.ts": {

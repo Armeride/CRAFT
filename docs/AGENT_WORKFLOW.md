@@ -35,6 +35,8 @@
 
 `data.required`와 `data.related`에서 대상과 선택 이유를 확인한다. `data.omitted`에 누락이나 잘림이 있으면 해당 자료와 검색 조건을 확인한다. 작가는 같은 `view`에서 `target`과 `range: {start, end}`를 `context.read`에 전달한다. 작업 중인 기준에서는 `workingFingerprint`도 `expectedSnapshot`으로 보낸다. 제한 관점에서는 시점이나 조회 범위를 바꿀 수 없다. 익명 대상의 공개문은 `entity.get`으로 읽는다. [선별 기록](tasks/015d-evidence-selection.md)은 초안 수정에 필요한 구간 열람을 대신할 수 없다.
 
+[019](tasks/019-search-ranking.md)에서 `related`에 원문과 직접 연결된 자료가 추가됐다. 검색어가 일치하는 역참조를 우선하며 `heading`은 소제목 행에서 일치한 경우다. 순위가 높더라도 `certainty`와 기준 리비전을 다시 확인한다.
+
 ## 필요한 구간만 읽기
 
 작가 모드의 내부 MCP 도구 `context.read`로 원문·초안의 일부를 읽는다. `context.build`에서 받은 `workingFingerprint`를 `expectedSnapshot`으로 보내면 같은 작업 상태인지 확인할 수 있다.

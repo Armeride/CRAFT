@@ -5,6 +5,8 @@ import type { Revision, SnapshotTarget } from "../../domain/src/model.js";
 import { commitFixture, indexFixture, removeIndexFixture } from "../../indexer/src/test-helpers.js";
 import { perspectiveQuery } from "../../indexer/src/perspective.js";
 import { selectDisclosures, selectEvidence } from "../../indexer/src/evidence.js";
+import type { EvidenceSelection } from "../../indexer/src/evidence.js";
+import { ProjectIndex } from "../../indexer/src/service.js";
 import { analysisOf } from "../../tasks/src/manual.js";
 import { objectFile } from "../../project-fs/src/content.js";
 import { dependencyManifestDigest, semanticDigest } from "../../project-fs/src/changes.js";
@@ -37,7 +39,7 @@ function reverse(target: SnapshotTarget): Revision["references"] {
   return [{ reference_id: "ref_parent", target, relation: "related_to", propagation: "none", update_policy: "pinned" }];
 }
 
-async function prepare(root: string, fixture: string) {
+async function prepare(root: string, fixture: string, crowded = false) {
   const project = await loadProject(root);
   const baseline = project.baselines.get("baseline_main");
   if (!baseline) throw new Error("Missing fixture baseline");
@@ -65,6 +67,23 @@ async function prepare(root: string, fixture: string) {
     await add("watch", "등대 감시소", "야간 당직");
     await add("tower", "등대 지도", "섬 주변");
     await Promise.all(Array.from({ length: 12 }, (_, i) => add("archive_" + String(i), "항해 일지", "등대 근처를 지났다.")));
+    if (crowded) {
+      const original = project.entities.get(source.entityId)?.revisions.get(source.revisionId);
+      if (!original) throw Error("Missing source revision");
+      await yaml(root, original.path, { ...original.meta,
+        references: reverse({ entity_id: "ent_chart", revision_id: "rev_chart_a" }) });
+      await add("chart", "야간 운항 도면", "진입 경로");
+      await add("beacon", "유도 시설", "불빛의 주기", { aliases: ["봉화대".normalize("NFD")] });
+      await add("keeper", "당직 규칙", "등대 주변의 봉화대와 항로표를 관리한다.", { references });
+      await add("route", "해도", "## 항로표\n진입 경로 목록");
+      await add("sailing", "연안 자료", "조류와 표식", { aliases: ["북부 항로표"] });
+      await add("table", "항로표 목록", "해도 부록");
+      await add("mobile", "항로표", "등대", { aliases: ["봉화대"], scope: { platform: ["mobile"] }, references });
+      await Promise.all(Array.from({ length: 12 }, async (_, i) => {
+        await add("back_" + String(i), "매점 당번", "간식 수령 확인", { references });
+        await add("aside_" + String(i), "비고", "항로표, 항로표, 항로표");
+      }));
+    }
   }
   if (fixture === "game-design") {
     const references = reverse({ entity_id: rule.entityId, revision_id: rule.revisionId });
@@ -113,7 +132,7 @@ async function compare(knowledge: RunKnowledge, item: typeof cases[number]) {
     return { search, select };
   };
   const samples = [await sample(), await sample(), await sample()];
-  console.log(JSON.stringify({ fixture: item.fixture, samples }));
+  console.log(JSON.stringify({ fixture: item.fixture, samples, related: knowledge.receipts.at(-1)?.selection?.related.map(row => row.target.entityId) }));
   const receipt = knowledge.receipts.at(-1);
   expect(receipt?.sections).toBeUndefined();
   expect(receipt?.draftRange).toBeUndefined();
@@ -190,6 +209,72 @@ it.each(cases)("selects and reads scoped evidence for $fixture", async item => {
           kind: "game", target: { ...rule, revisionId: "rev_dodge_a" } } })).rejects.toThrow("ENTITY_NOT_SELECTED");
       }
     } finally { await knowledge.close(); }
+  } finally { await removeIndexFixture(f); }
+}, 120_000);
+
+it("ranks aliases, direct and reverse links, and headings amid incidental matches", async () => {
+  const f = await indexFixture();
+  try {
+    await prepare(f.root, "valid-minimal", true);
+    const registration = await registerLocal(f.app, f.root);
+    const index = await ProjectIndex.registered(f.app, registration.id);
+    const options = { scopeToken: index.scopeToken, scope };
+    const sample = async (text: string) => {
+      const args = { text, kind: "sourcebook", target: source };
+      const start = performance.now();
+      const selection = await index.query<EvidenceSelection>("context-select", args, options);
+      const bytes = Buffer.byteLength(JSON.stringify(selection));
+      const selected = performance.now();
+      const search = await index.query<{ hits: { entityId: string }[] }>("search", { text, limit: 10 }, options);
+      const searchBytes = Buffer.byteLength(JSON.stringify(search));
+      const end = performance.now();
+      expect(search.snapshotToken).toBe(selection.snapshotToken);
+      const { related, required, omitted } = selection.data;
+      expect(new Set(required.map(row => row.target.entityId))).toEqual(
+        new Set(["ent_overview", "ent_captain", "ent_port", "ent_ruling", "ent_option"]));
+      expect(omitted.missing).toEqual([]);
+      const ranked = related.map(row => row.target.entityId);
+      const hits = search.data.hits.map(row => row.entityId);
+      expect([...ranked, ...hits]).not.toContain("ent_mobile");
+      expect(omitted.required).toBe(0);
+      expect(related.find(row => row.target.entityId === "ent_chart")?.reasons).toContain("reference");
+      expect(related.find(row => row.target.entityId === "ent_keeper")?.reasons).toEqual(["reverse", "text"]);
+      if (text === "항로표") {
+        expect(related.find(row => row.target.entityId === "ent_route")).toMatchObject({
+          reasons: ["heading"], digest: hash("## 항로표\n"),
+        });
+        expect(related.find(row => row.target.entityId === "ent_sailing")?.reasons).toContain("alias");
+      }
+      return { ranked, hits, bytes, searchBytes, ms: Math.round(selected - start), searchMs: Math.round(end - selected) };
+    };
+    async function compareQuery(text: string) {
+      await sample(text);
+      const samples = [await sample(text), await sample(text), await sample(text)];
+      console.log(JSON.stringify({ text, samples }));
+      return samples;
+    }
+    try {
+      const beacon = await compareQuery("봉화대");
+      const chart = await compareQuery("항로표");
+      for (const { ranked, hits } of beacon) {
+        expect(ranked.slice(0, 3)).toEqual(["ent_beacon", "ent_chart", "ent_keeper"]);
+        expect(hits).toEqual(["ent_beacon", "ent_keeper"]);
+      }
+      for (const { ranked, hits } of chart) {
+        expect(ranked.slice(0, 5)).toEqual(["ent_sailing", "ent_table", "ent_chart", "ent_route", "ent_keeper"]);
+        expect(hits.slice(0, 3).sort((a, b) => a.localeCompare(b))).toEqual(["ent_route", "ent_sailing", "ent_table"]);
+      }
+      const first = await index.query<{ hits: { entityId: string }[] }>("search", { text: "항로표", limit: 1 }, options);
+      expect(first.data.hits.map(hit => hit.entityId)).toEqual(chart[0]?.hits.slice(0, 1));
+      const exact = await index.query<{ hits: { entityId: string }[] }>("search", { text: "항로표", mode: "exact" }, options);
+      expect(exact.data.hits).toEqual([]);
+    } finally { await index.close(); }
+    // A changed decision still needs to be read, but its prior review is stale.
+    await writeFile(join(f.root, "entities/ent_ruling/revisions/rev_ruling_a/content.md"), "## 항로표\n추가 합의 필요");
+    const changed = await loadProject(f.root);
+    const selection = selectEvidence(changed, analysisOf(changed, "baseline_main"), scope,
+      { kind: "sourcebook", target: source, text: "항로표" });
+    expect(selection.required.find(row => row.target.entityId === "ent_ruling")?.certainty).toBe("provisional");
   } finally { await removeIndexFixture(f); }
 }, 120_000);
 

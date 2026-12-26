@@ -2,7 +2,7 @@
 
 [현재 구현 상태](../IMPLEMENTATION_STATUS.md) · [개발 시작](../START_HERE.md) · [CRAFT 에이전트 개선 계획](../AGENT_ROADMAP.md)
 
-다음 작업은 [019 검색 순위 개선](019-search-ranking.md)이다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
+다음 작업은 [020 요청한 산출물과 근거 검증](020-output-validation.md)이다. [GreatVoyage 사례](../GREATVOYAGE_ROADMAP.md)는 별도 이관 검증에 사용한다.
 
 | 작업 | 범위 |
 |---|---|
@@ -28,5 +28,6 @@
 | [016E](016e-review-recovery.md) | 소설·설정집·게임 기획의 선택 통합, 중단 복구와 원본 보존 실증 |
 | [017](017-streaming-memory.md) | 진행 알림 분리, 저장 기록과 PNG 인코딩 최적화, 요청 한도와 분할 기준 |
 | [018](018-decision-reuse.md) | 사용자 결정과 문서 반영 대조, 근거 재확인과 관점 제한 |
+| [019](019-search-ranking.md) | 별칭·제목·소제목과 직접 연결·역참조 순위, 적용 범위 및 비용 비교 |
 
 새 작업은 번호와 주제를 파일명에 넣고 요청·범위·결정·인수 기준·실행 결과·남은 한계를 기록한다. 작업 기록의 날짜별 계획보다 [구현 상태](../IMPLEMENTATION_STATUS.md)와 최신 개선 계획을 우선한다.
