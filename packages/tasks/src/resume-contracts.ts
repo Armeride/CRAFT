@@ -1,5 +1,6 @@
 import type { Review } from "../../schema/src/generated.js";
 import type { OutputReport } from "./output-contracts.js";
+import type { Handoff } from "./handoff-contracts.js";
 
 export interface DecisionRecord {
   taskId: string;
@@ -25,6 +26,7 @@ export interface ResumeNotes {
 }
 
 export interface ResumeContext extends ResumeNotes {
+  handoff: Handoff;
   outputReport?: OutputReport;
   decisionHistory: { rows: DecisionRecord[]; omitted: number };
   taskId: string;

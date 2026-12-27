@@ -1,16 +1,17 @@
 # 구현 단계와 인수 기준
 
-[명세 v1.4](PROJECT_SPEC.md#18-단계별-개발-계획)의 초기 단계 0~9는 구현과 로컬 인수를 거쳤다. 단계 번호는 기능의 의존 순서를 나타낸다. 이후의 [작업 번호](tasks/README.md)와 구분한다. 작업 010~020의 실제 지원 범위와 성능 한계는 [구현 상태](IMPLEMENTATION_STATUS.md)를 따른다.
+[명세 v1.4](PROJECT_SPEC.md#18-단계별-개발-계획)의 초기 단계 0~9는 구현과 로컬 인수를 거쳤다. 단계 번호는 기능의 의존 순서를 나타낸다. 이후의 [작업 번호](tasks/README.md)와 구분한다. 작업 010~021A의 실제 지원 범위와 성능 한계는 [구현 상태](IMPLEMENTATION_STATUS.md)를 따른다.
 
 ## 후속 개선 순서
 
-[CRAFT 에이전트 개선 계획](AGENT_ROADMAP.md)에 작업별 통과 기준과 비교 방법을 기록한다. [020 요청한 산출물과 근거 검증](tasks/020-output-validation.md)에 이어 [021A 작업 인계와 후속 요청](tasks/021a-handoff.md)을 진행한다. 021B 평가가 끝나면 [독립 이전 시험](MIGRATION_TRIAL.md) 절차로 실제 자료를 검증한다.
+[CRAFT 에이전트 개선 계획](AGENT_ROADMAP.md)에 작업별 통과 기준과 비교 방법을 기록한다. [021A 작업 인계와 후속 요청](tasks/021a-handoff.md)에 이어 [021B 읽기 전용 병렬 조사와 독립 검토 평가](tasks/021b-independent-review.md)를 진행한다. 021B 평가가 끝나면 [독립 이전 시험](MIGRATION_TRIAL.md) 절차로 실제 자료를 검증한다.
 
 | 작업 | 목표 | 관련 요구 |
 |---|---|---|
 | [019](tasks/019-search-ranking.md) | 별칭·관계·전문 검색 순위 비교 | FR-007, FR-010, FR-019 |
 | [020](tasks/020-output-validation.md) | 산출물 검증 | FR-007, FR-010, FR-012, FR-018~020 |
-| 021A~B | 실행기 간 인계와 선택적 읽기 전용 병렬 조사 | FR-010~012, FR-015, FR-019 |
+| [021A](tasks/021a-handoff.md) | 실행기 간 인계와 후속 요청 복원 | FR-010~012, FR-015, FR-019 |
+| [021B](tasks/021b-independent-review.md) | 읽기 전용 병렬 조사와 독립 검토 평가 | FR-010~012, FR-015, FR-019 |
 
 각 작업의 변경 범위와 회귀 시험을 함께 기록한다. 실제 데이터 이관이나 공급자 비교는 별도 승인 범위에서 진행한다. 새 파일 계약·승인 절차 변경은 명세와 ADR, 기존 자료 호환성 검증을 동반한다.
 

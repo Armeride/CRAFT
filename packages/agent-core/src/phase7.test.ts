@@ -14,6 +14,7 @@ import { rawObject } from "../../project-fs/src/content.js";
 import type { Checkpoint, Task } from "../../schema/src/generated.js";
 import { registerLocal } from "../../tasks/src/projects.js";
 import { resumeContext } from "../../tasks/src/resume-context.js";
+import { changeFollowUp, preview } from "../../tasks/src/handoff.js";
 import { TaskService } from "../../tasks/src/service.js";
 import type { AgentRequest, ProviderId } from "./contracts.js";
 import { detectAgent } from "./detect.js";
@@ -151,6 +152,8 @@ it("recovers pinned instructions and external operation receipts when switching 
       claude: {
         execute: async (context) => {
           expect(context.prompt).toContain(sendResult);
+          expect(context.prompt).toContain("Recheck opening passage");
+          expect(context.prompt).not.toContain("idempotency_key");
           expect(context.prompt).toContain("Confirm border names");
           expect(context.prompt).toContain("setting-specific instruction");
           expect(context.prompt).toContain("builtin:scene-writing");
@@ -283,6 +286,11 @@ it("recovers pinned instructions and external operation receipts when switching 
       `tasks/${run.taskId}/task.yaml`,
     );
     expect(task.skills).toHaveLength(2);
+    const { passage } = preview(original, task, { ...target, start: 0, end: 5 });
+    const add = { action: "add" as const, expectedDigest: null, checkpointId: task.latest_checkpoint,
+      passage, text: "Recheck opening passage" };
+    await changeFollowUp(firstApp, run.runId, add);
+    await expect(changeFollowUp(firstApp, run.runId, add)).rejects.toThrow("BASE_CHANGED");
     const originalRun = (await firstApp.run(run.runId)).run;
     const fresh = await registerLocal(recoveredApp, f.root);
     const restoredTasks = new TaskService(recoveredApp);
@@ -293,6 +301,11 @@ it("recovers pinned instructions and external operation receipts when switching 
       originalRun.headCommit!,
     );
     const reconstructed = await resumeContext(restoredTasks, resumed.runId);
+    expect(reconstructed.handoff.requests).toMatchObject([
+      { ...passage, checkpointId: task.latest_checkpoint, text: add.text, state: "open", evidence: "current" },
+    ]);
+    expect(reconstructed.handoff.unfinished).toEqual([]);
+    expect(JSON.stringify(reconstructed)).not.toContain("idempotency_key");
     expect(reconstructed).toMatchObject({
       goal: "Recover the first chapter",
       decisions: ["Confirm border names"],

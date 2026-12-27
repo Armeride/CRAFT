@@ -8,6 +8,7 @@ import { readResumeNotes } from "./resume-contracts.js";
 import type { ResumeContext, ResumeNotes } from "./resume-contracts.js";
 import type { TaskService } from "./service.js";
 import { decisionHistory } from "./decision-history.js";
+import { handoff } from "./handoff.js";
 import { checkOutputs, outputPrefix, outputRequests } from "./output-checks.js";
 import type { ProjectSnapshot } from "../../domain/src/model.js";
 
@@ -81,6 +82,7 @@ export async function resumeContext(
   }
   return {
     ...notes,
+    handoff: await handoff(snapshot, task, getTarget, new Set(changedInputs.map(row => row.entityId))),
     decisionHistory: history,
     taskId: task.id,
     goal: task.goal,
@@ -98,7 +100,8 @@ export async function resumeContext(
       .slice(-100),
     skillPins: task.skills,
     ...(previous ? { previous } : {}),
-    external: externalOperations(snapshot, task.id),
+    external: externalOperations(snapshot, task.id).map(({ operation_id, state, job_id }) =>
+      ({ operation_id, state, ...(job_id ? { job_id } : {}) })),
     notesDigest: snapshot.files.get(notesPath)?.digest ?? null,
   };
 }

@@ -11,7 +11,7 @@ import {
   commitFixture,
 } from "../../indexer/src/test-helpers.js";
 import { loadProject } from "../../project-fs/src/project.js";
-import { objectFile } from "../../project-fs/src/content.js";
+import { objectFile, rawObject } from "../../project-fs/src/content.js";
 import {
   dependencyManifestDigest,
   semanticDigest,
@@ -19,6 +19,8 @@ import {
 import { registerLocal } from "../../tasks/src/projects.js";
 import { ManualService } from "../../tasks/src/manual.js";
 import { resumeContext } from "../../tasks/src/resume-context.js";
+import { changeFollowUp, preview } from "../../tasks/src/handoff.js";
+import type { Task } from "../../schema/src/generated.js";
 import type { ProviderId } from "./contracts.js";
 import type { Perspective } from "../../domain/src/story-contracts.js";
 
@@ -48,7 +50,7 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
           expect(await readdir(context.cwd)).toEqual([]);
           expect(context.prompt).toContain("왕궁에 비밀 통로가 있다.");
           expect(context.prompt).not.toMatch(
-            /UNPUBLISHED|ent_passage|entity_worktree_only|decisionHistory|review_pov_reveal/,
+            /UNPUBLISHED|ent_passage|entity_worktree_only|decisionHistory|review_pov_reveal|handoff|PRIVATE_FOLLOW_UP/,
           );
           const canUse = claudePermissionHandler(context);
           const permission = {
@@ -169,6 +171,11 @@ it("binds a restricted Claude task to reviewed basis disclosures and denies raw 
     await manual.execute(run.runId, (await service.tasks.project(run.runId)).fingerprint, randomUUID(), {
       type: "review", entityId: "ent_passage", revisionId: pin.revisionId, outcome: "accepted",
     });
+    const working = await service.tasks.project(run.runId);
+    const task = rawObject<Task>(working.files, 'tasks/' + run.taskId + '/task.yaml');
+    const { passage } = preview(working, task, { entityId: "ent_passage", revisionId: pin.revisionId, start: 0, end: 1 });
+    await changeFollowUp(service.tasks, run.runId, { action: 'add', checkpointId: task.latest_checkpoint,
+      expectedDigest: null, passage, text: 'PRIVATE_FOLLOW_UP' });
     expect((await resumeContext(service.tasks, run.runId)).decisionHistory.rows[0]).toMatchObject({
       title: "UNPUBLISHED_TITLE", sources: ["ent_passage/rev_passage_a"],
     });

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "./api.js";
 import { OutputSummary } from "./OutputChecks.js";
+import { Handoff } from "./Handoff.js";
 import type { ResumeContext } from "../../../packages/tasks/src/resume-contracts.js";
 import type {
   ExternalProfile,
@@ -226,7 +227,8 @@ export function ContinuationPanel({
   return (
     <details
       className="phase-seven"
-      open={context.changedInputs.length > 0 || !!context.outputReport || undefined}
+      open={context.changedInputs.length > 0 || !!context.outputReport ||
+        context.handoff.requests.length > 0 || context.handoff.unfinished.length > 0 || undefined}
     >
       <summary>{t("resume.title")}</summary>
       <p>
@@ -273,6 +275,8 @@ export function ContinuationPanel({
           </label>
         </section>
       )}
+      <Handoff key={preparation.path} path={preparation.path} context={context} disabled={disabled || busy}
+        update={preparation.setContext} report={report} />
       {context.outputReport && <OutputSummary report={context.outputReport} />}
       <DecisionHistory context={context} />
       {context.previous && (
