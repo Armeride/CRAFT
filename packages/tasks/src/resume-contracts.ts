@@ -1,3 +1,24 @@
+import type { Review } from "../../schema/src/generated.js";
+import type { OutputReport } from "./output-contracts.js";
+import type { Handoff } from "./handoff-contracts.js";
+
+export interface DecisionRecord {
+  taskId: string;
+  proposalId: string;
+  reviewId: string;
+  reviewedAt: string;
+  outcome: Review["outcome"];
+  entityId: string;
+  revisionId: string;
+  title: string;
+  integrated: boolean;
+  workingRevision: string | null;
+  targetRevision: string | null;
+  evidence: "matched" | "subject" | "source" | "selection" | "baseline" | "missing";
+  sources: string[];
+  omittedSources: number;
+}
+
 export interface ResumeNotes {
   decisions: string[];
   openQuestions: string[];
@@ -5,6 +26,9 @@ export interface ResumeNotes {
 }
 
 export interface ResumeContext extends ResumeNotes {
+  handoff: Handoff;
+  outputReport?: OutputReport;
+  decisionHistory: { rows: DecisionRecord[]; omitted: number };
   taskId: string;
   goal: string;
   acceptance: string[];

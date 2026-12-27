@@ -41,3 +41,7 @@ npm start
 - [작업 재개·스킬·외부 연결·PNG 첨부](docs/RESUME_AND_TOOLS.md)
 - [시점·상태·관점 조회와 소설·게임 예시](docs/DOMAIN_WORKFLOW.md)
 - [전체 문서 목록](docs/README.md)
+
+## 개발에 참여하기
+
+[개발 시작 안내](docs/START_HERE.md)에서 Windows 환경과 검증 절차를 확인할 수 있습니다. [현재 구현 상태](docs/IMPLEMENTATION_STATUS.md)에는 지원 범위와 한계를, [에이전트 개선 계획](docs/AGENT_ROADMAP.md)에는 다음 작업과 인수 기준을 정리했습니다.

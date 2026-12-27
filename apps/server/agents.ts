@@ -1,4 +1,6 @@
-import type { FastifyInstance } from "fastify";
+import { passageReview } from "../../packages/agent-core/src/passage-review.js";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { contextBodyCounts, serializeToolResult } from "../../packages/agent-core/src/metrics.js";
 import { externalTools } from '../../packages/agent-core/src/external.js';
 import { registerContinuationRoutes } from './continuation.js';
 import {
@@ -15,6 +17,17 @@ import { detectAgent } from "../../packages/agent-core/src/detect.js";
 import { TaskService } from "../../packages/tasks/src/service.js";
 import { ValidationFailure } from "../../packages/domain/src/model.js";
 import { HttpCommands } from "./commands.js";
+
+function isToolInput(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toolFailure(error: unknown) {
+  const diagnostic = error instanceof ValidationFailure ? error.diagnostics[0] : undefined;
+  const code = diagnostic?.code ?? (error instanceof AgentError ? error.code : "REQUEST_FAILED");
+  const itemIndex = diagnostic?.params?.["itemIndex"];
+  return { code, ...(typeof itemIndex === "number" ? { itemIndex } : {}) };
+}
 
 interface Options extends AgentServiceOptions {
   appData: string;
@@ -43,6 +56,7 @@ export async function registerAgentRoutes(
   options: Options,
 ): Promise<AgentService> {
   const service = new AgentService(options.appData, options);
+  const bodySizes = new WeakMap<FastifyRequest, number>();
   const tasks = new TaskService(options.appData);
   const commands = new HttpCommands(options.appData);
   await service.initialize();
@@ -107,9 +121,19 @@ export async function registerAgentRoutes(
             path: text(4096),
             model: text(256),
             resumeTarget: { type: 'string', pattern: '^(?:[a-f0-9]{40}|[a-f0-9]{64})$' },
+            repairOutputs: { type: 'boolean' },
             skillKeys: { type: 'array', maxItems: 5, uniqueItems: true, items: text(100) },
             externalProfileId: text(48),
             perspective: { type: 'object', maxProperties: 3 },
+            selection: {
+              type: "object", additionalProperties: false,
+              required: ["entityId", "revisionId", "draftDigest", "start", "end"],
+              properties: {
+                entityId: text(256), revisionId: text(256),
+                draftDigest: { type: "string", pattern: "^[a-f0-9]{64}$" },
+                start: { type: "integer", minimum: 0 }, end: { type: "integer", minimum: 1 },
+              },
+            },
           },
         },
       },
@@ -131,6 +155,11 @@ export async function registerAgentRoutes(
     "/api/agent-executions/:id",
     { schema: { params } },
     (request) => authorizeExecution(request.params.id),
+  );
+  app.get<{ Params: { id: string } }>(
+    "/api/agent-executions/:id/passage",
+    { schema: { params } },
+    async request => passageReview(tasks, await authorizeExecution(request.params.id)),
   );
   app.post<{ Params: { id: string } }>(
     "/api/agent-executions/:id/fork",
@@ -215,6 +244,12 @@ export async function registerAgentRoutes(
   }>(
     "/mcp/:id",
     {
+      preParsing(request, _reply, payload, done) {
+        let size = 0;
+        payload.on("data", (chunk: Buffer) => { size += chunk.byteLength; });
+        payload.on("end", () => { bodySizes.set(request, size); });
+        done(null, payload);
+      },
       schema: {
         params,
         body: {
@@ -255,41 +290,29 @@ export async function registerAgentRoutes(
           error: { code: -32601, message: "Unknown method" },
         };
       const args = request.body.params ?? {};
+      const envelope = (result: string) => `{"jsonrpc":"2.0","id":${JSON.stringify(id)},"result":${result}}`;
+      let response: string | undefined;
       try {
         const input = args["arguments"] ?? {};
-        if (
-          typeof args["name"] !== "string" ||
-          !input ||
-          typeof input !== "object" ||
-          Array.isArray(input)
-        )
+        if (typeof args["name"] !== "string" || !isToolInput(input))
           throw new AgentError("REQUEST_INVALID");
-        const result = await service.callTool(
-          request.params.id,
-          args["name"],
-          input as Record<string, unknown>,
-        );
-        return {
-          jsonrpc: "2.0",
-          id,
-          result: { content: [{ type: "text", text: JSON.stringify(result) }] },
-        };
+        const name = args["name"];
+        await service.callTool(request.params.id, name, input, outcome => {
+          const failed = "error" in outcome;
+          const value = failed ? toolFailure(outcome.error) : outcome.value;
+          const result = serializeToolResult(value, failed);
+          response = envelope(result);
+          return {
+            requestBytes: bodySizes.get(request) ?? 0,
+            responseBytes: Buffer.byteLength(response),
+            resultBytes: Buffer.byteLength(result),
+            ...contextBodyCounts(name === "context.build" ? value : null),
+          };
+        });
       } catch (error) {
-        const code =
-          error instanceof ValidationFailure
-            ? error.diagnostics[0]?.code
-            : error instanceof AgentError
-              ? error.code
-              : "REQUEST_FAILED";
-        return {
-          jsonrpc: "2.0",
-          id,
-          result: {
-            isError: true,
-            content: [{ type: "text", text: JSON.stringify({ code }) }],
-          },
-        };
+        response = envelope(serializeToolResult(toolFailure(error), true));
       }
+      return reply.type("application/json; charset=utf-8").send(response);
     },
   );
   app.get("/mcp/:id", async (_request, reply) => reply.code(405).send());

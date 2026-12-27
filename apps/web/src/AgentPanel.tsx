@@ -1,3 +1,5 @@
+import type { Passage } from './passage.js';
+import { PassageComparison, SelectionNotice } from './PassageComparison.js';
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -120,7 +122,7 @@ function PendingInput({
 }
 
 export function AgentPanel({
-  draft,
+  draft, pin, clear, conflict,
   prompt,
   sent,
   connection,
@@ -128,6 +130,9 @@ export function AgentPanel({
   openRun,
 }: {
   draft: Draft;
+  pin?: Passage | undefined;
+  clear?: () => void;
+  conflict?: boolean;
   prompt: string;
   sent: () => void;
   connection: (connected: boolean) => void;
@@ -203,27 +208,40 @@ export function AgentPanel({
         refresh();
     }, 2500);
     window.addEventListener("craft:task-change", listener);
+    window.addEventListener("craft:agent-progress", listener);
     return () => {
       active = false;
       clearTimeout(timer);
       clearInterval(poll);
       window.removeEventListener("craft:task-change", listener);
+      window.removeEventListener("craft:agent-progress", listener);
     };
   }, [draft.runId]);
 
-  async function start() {
-    if (!provider || !prompt.trim()) return;
+  const stale = conflict || (pin && (pin.text !== draft.text || pin.selection.draftDigest !== draft.digest));
+  const activePin = useRef(pin);
+  useEffect(() => {
+    activePin.current = stale ? undefined : pin;
+    return () => { activePin.current = undefined; };
+  }, [pin, stale]);
+
+  async function start(repairOutputs = false) {
+    if (stale || !provider || !prompt.trim()) return;
     setBusy(true);
     const input = {
       provider,
       prompt: prompt.trim(),
       ...preparation.input,
+      ...(repairOutputs ? { repairOutputs } : {}),
+      ...(pin ? { selection: pin.selection } : {}),
       ...(path.trim() ? { path: path.trim() } : {}),
       ...(model.trim() ? { model: model.trim() } : {}),
     };
     try {
       const record = await runCommand(draft.runId, async (send) => {
         const body = await send<Draft>(`/api/runs/${draft.runId}/draft`);
+        if (pin && (activePin.current !== pin || body.digest !== pin.selection.draftDigest || body.text !== pin.text))
+          throw new ApiError("FILE_CHANGED_EXTERNALLY", {});
         if (body.text !== draft.text) {
           if (body.digest !== draft.digest)
             throw new ApiError("FILE_CHANGED_EXTERNALLY", {});
@@ -239,6 +257,7 @@ export function AgentPanel({
         ...previous.filter((item) => item.id !== record.id),
         record,
       ]);
+      if (pin && activePin.current === pin) clear?.();
       sent();
     } catch (error) {
       report(error);
@@ -335,10 +354,12 @@ export function AgentPanel({
           {t(provider === "fake" ? "agent.fixtureHint" : "agent.contextHint")}
         </p>
       )}
+      {pin && clear && <SelectionNotice pin={pin} stale={!!stale} clear={clear} busy={busy}/>}
       <button
         className="primary-button"
         disabled={
           busy ||
+          stale ||
           running ||
           !prompt.trim() ||
           !installation?.available ||
@@ -351,8 +372,12 @@ export function AgentPanel({
       >
         {t(busy ? "agent.starting" : "agent.start")}
       </button>
+      {preparation.context?.outputReport?.repair === "available" && !pin && !preparation.profile &&
+        <button className="secondary-button" disabled={busy || running || !prompt.trim() || !preparation.ready ||
+          !installation?.available || installation.authentication === "unauthenticated"}
+          onClick={() => { void start(true); }}>{t("output.repair")}</button>}
       {executions.map((execution) => {
-        const usage = execution.events.findLast(
+        const usage = execution.metrics?.usage ?? execution.events.findLast(
           (event) => event.type === "usage.updated",
         )?.usage;
         return (
@@ -362,6 +387,8 @@ export function AgentPanel({
               {t("agent.state." + execution.state)}
             </p>
             <p>{execution.prompt}</p>
+            {execution.selection && !execution.perspective &&
+              <PassageComparison execution={execution} selection={execution.selection} report={report}/>}
             <div
               className="agent-message"
               role="log"
@@ -440,13 +467,27 @@ export function AgentPanel({
             {usage && (
               <p className="helper-text">
                 {t("agent.usage", {
-                  input: number(usage["inputTokens"] ?? 0),
-                  output: number(usage["outputTokens"] ?? 0),
+                  input: usage["inputTokens"] === undefined ? "—" : number(usage["inputTokens"]),
+                  output: usage["outputTokens"] === undefined ? "—" : number(usage["outputTokens"]),
                 })}
               </p>
             )}
+            {execution.metrics?.elapsedMs !== undefined && (
+              <p className="helper-text">{t("agent.elapsed", { ms: number(execution.metrics.elapsedMs) })}</p>
+            )}
             <details>
               <summary>{t("agent.events")}</summary>
+              <ul>
+                {execution.metrics?.tools.map((row) => (
+                  <li key={row.name}>
+                    <code>{row.name}</code>{" "}
+                    {t("agent.toolMetrics", {
+                      calls: number(row.calls), failed: number(row.failures),
+                      total: number(row.totalMs), max: number(row.maxMs),
+                    })}
+                  </li>
+                ))}
+              </ul>
               <ul>
                 {execution.events
                   .filter((event) => event.tool)
@@ -455,6 +496,7 @@ export function AgentPanel({
                     <li key={event.sequence}>
                       {t("agent.event." + event.type)} ·{" "}
                       <code>{event.tool}</code>
+                      {event.durationMs !== undefined && ` · ${number(event.durationMs)} ms`}
                       {event.code && (
                         <div>
                           <p>{t("errors." + event.code, {

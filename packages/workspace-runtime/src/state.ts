@@ -15,14 +15,28 @@ export function validateState(definition: string, value: unknown, path: string):
   const errors = validator.validate(definition, value, path);
   if (errors.length) throw new ValidationFailure(errors);
 }
+
+// Transaction v1 is a closed, fixed-depth schema with string fields, nulls and protocol 1.
+// JSON.stringify guarantees unique keys and escaping for this generated tree. Count its nodes
+// during serialization instead of building a second YAML syntax tree for every journal phase.
+function transactionJson(value: unknown, path: string): string {
+  let nodes = 0;
+  const limit = stateLimits('Transaction').maxNodes;
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (++nodes > limit) throw new ValidationFailure([{
+      code: 'YAML_COMPLEXITY_LIMIT', message: 'Transaction exceeds the node limit', path, pointer: '', severity: 'error',
+    }]);
+    return item;
+  }) + '\n';
+}
 /** Counted as `state.write.<definition>` (units: bytes). */
 export function writeState(appRoot: string, path: string, definition: string, value: unknown): Promise<void> {
   return measured(`state.write.${definition}`, async () => {
     validateState(definition, value, path);
-    const text = JSON.stringify(value, null, 2) + '\n';
+    const text = definition === 'Transaction' ? transactionJson(value, path) : JSON.stringify(value, null, 2) + '\n';
     const bytes = Buffer.byteLength(text);
     if (bytes > stateLimits(definition).maxBytes) throw new Error('RUNTIME_STATE_SIZE_LIMIT');
-    parseYaml(text, path, stateLimits(definition));
+    if (definition !== 'Transaction') parseYaml(text, path, stateLimits(definition));
     await atomicText(appRoot, path, text);
     return bytes;
   }, bytes => bytes).then(() => undefined);

@@ -10,6 +10,10 @@ import type { TaskService } from "../../packages/tasks/src/service.js";
 import { resumeContext } from "../../packages/tasks/src/resume-context.js";
 import { readResumeNotes } from "../../packages/tasks/src/resume-contracts.js";
 import type { ResumeNotes } from "../../packages/tasks/src/resume-contracts.js";
+import { changeFollowUp, followUpSchema, preview, previewSchema, sources } from "../../packages/tasks/src/handoff.js";
+import type { FollowUpCommand, Passage } from "../../packages/tasks/src/handoff-contracts.js";
+import type { Task } from "../../packages/schema/src/generated.js";
+import { rawObject } from "../../packages/project-fs/src/content.js";
 
 const params = {
   type: "object",
@@ -53,6 +57,30 @@ export function registerContinuationRoutes(
     options.authorize(run.registrationId);
     return run;
   }
+
+  async function working(runId: string) {
+    const run = await authorize(runId);
+    const snapshot = await tasks.project(runId);
+    const task = rawObject<Task>(snapshot.files, "tasks/" + run.taskId + "/task.yaml");
+    return { snapshot, task };
+  }
+
+  app.get<{ Params: { id: string } }>("/api/runs/:id/continuation/sources", { schema: { params } }, async request => {
+    const { snapshot, task } = await working(request.params.id);
+    return sources(snapshot, task);
+  });
+  app.post<{ Params: { id: string }; Body: Omit<Passage, "digest"> }>(
+    "/api/runs/:id/continuation/passage", { schema: { params, body: previewSchema } }, async request => {
+      const { snapshot, task } = await working(request.params.id);
+      return preview(snapshot, task, request.body);
+    });
+  app.post<{ Params: { id: string }; Body: FollowUpCommand }>(
+    "/api/runs/:id/continuation/follow-ups", { schema: { params, body: followUpSchema } }, async request => {
+      const run = await authorize(request.params.id);
+      await changeFollowUp(tasks, run.runId, request.body);
+      await options.changed?.(run.registrationId, "task.changed", run.runId);
+      return resumeContext(tasks, run.runId);
+    });
 
   app.get<{ Params: { id: string } }>(
     "/api/runs/:id/continuation",

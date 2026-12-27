@@ -29,8 +29,9 @@ import type { Lease } from '../../git-workspace/src/locks.js';
 import { discoverTasks } from './discovery.js';
 import { getRegistration } from './projects.js';
 import { assertIntegrationReady } from './integration-state.js';
+import { outputCriteria, type OutputRequest } from './output-checks.js';
 
-export interface StartTaskOptions { goal: string; title?: string; acceptance?: string[]; baselineId?: string; targetRef?: string; includeWorkingPaths?: readonly string[]; expectedWorkingFingerprint?: string }
+export interface StartTaskOptions { goal: string; title?: string; acceptance?: string[]; outputChecks?: OutputRequest[]; baselineId?: string; targetRef?: string; includeWorkingPaths?: readonly string[]; expectedWorkingFingerprint?: string }
 export interface FakeDraftOptions { entityId: string; body: string; signal?: AbortSignal; onPhase?: (phase: 'started' | 'saved') => Promise<void> }
 const canonicalFiles = (files: ReadonlyMap<string, SourceFile>) => new Map([...files].filter(([path]) => isCanonicalPath(path)));
 const delta = (before: ReadonlyMap<string, SourceFile>, after: ReadonlyMap<string, SourceFile>) => [...new Set([...before.keys(), ...after.keys()])].sort().flatMap(path => before.get(path)?.digest === after.get(path)?.digest ? [] : [{ path, file: after.get(path) ?? null }]);
@@ -52,19 +53,30 @@ export class TaskService {
     }
     return { run, registration };
   }
-  async project(runId: string): Promise<ProjectSnapshot> {
-    const { run } = await this.run(runId);
+  private async assertReadable(run: Run): Promise<void> {
     const agentBlock = run.validation?.codes.find(code => ['AGENT_RESULT_INVALID', 'AGENT_TERMINATION_UNCONFIRMED'].includes(code));
     if (agentBlock) throw fileFailure(agentBlock, 'Resume a preserved checkpoint to inspect a quarantined agent result', 'project.yaml');
-    await assertNoPending(this.directory(runId));
+    await assertNoPending(this.directory(run.runId));
+  }
+  async project(runId: string): Promise<ProjectSnapshot> {
+    const { run } = await this.run(runId);
+    await this.assertReadable(run);
     const snapshot = await loadProject(run.path);
+    await this.validateSnapshot(run, snapshot);
+    return snapshot;
+  }
+  /** Reuse the index's bracketed read for evidence only. Writes still capture their own inputs. */
+  async validateRead(run: Run, snapshot: ProjectSnapshot): Promise<void> {
+    await this.assertReadable(run);
+    await this.validateSnapshot(run, snapshot);
+  }
+  private async validateSnapshot(run: Run, snapshot: ProjectSnapshot): Promise<void> {
     if (snapshot.project.project_id !== run.projectId) throw new Error('RUN_PROJECT_CHANGED');
     if (run.headCommit) {
       const invalid = checkImmutability(await loadCommittedProject(run.path, run.headCommit), snapshot);
       if (invalid.length) throw new ValidationFailure(invalid);
     }
-    await assertSavedRecords(this.directory(runId), snapshot.files);
-    return snapshot;
+    await assertSavedRecords(this.directory(run.runId), snapshot.files);
   }
 
   async start(registrationId: string, options: StartTaskOptions): Promise<Run> {
@@ -116,6 +128,7 @@ export class TaskService {
     const baseline = basis.baselines.get(baselineId);
     if (!baseline) throw new Error('BASELINE_MISSING');
     const taskId = previous?.id ?? newId('task');
+    const checks = outputCriteria(basis, baselineId, options.outputChecks ?? []);
     const runId = newId('run');
     const run: Run = { protocol: 1, registrationId: registration.id, projectId: basis.project.project_id, taskId, runId, worktreeId: newId('wt'), branch: `workbench/task/${taskId}/${runId}`, path: join(this.appData, 'worktrees', runId), basisCommit, targetRef, status: 'starting', workspaceState: 'present', cancelRequested: false, omittedWorkingChanges: dirty && !selectedSnapshotRef, createdAt: new Date().toISOString(), ...(selectedSnapshotRef ? { selectedSnapshotRef } : {}), ...(resumedFrom ? { resumedFrom } : {}) };
     await mkdir(this.directory(runId), { recursive: true });
@@ -125,6 +138,7 @@ export class TaskService {
       await withWorktreeLock(run.path, async lease => {
         const checkpointId = newId('cp');
         const task: Task = previous ? { ...previous, status: 'planned', latest_checkpoint: checkpointId } : { id: taskId, title: options.title ?? options.goal.slice(0, 80), status: 'planned', goal: options.goal, acceptance: options.acceptance ?? ['결과를 보존하고 사용자 검토를 받는다.'], base: { commit: basisCommit, schema_versions: { core: basis.project.schema_version, ...Object.fromEntries(Object.entries(basis.project.extensions).map(([name, value]) => [name, value.schema_version])) }, baseline_id: baselineId, baseline_fingerprint: basis.files.get(baseline.path)!.digest }, latest_checkpoint: checkpointId, skills: [], integration_profile: 'project-default', outputs: [], consumed_proposals: [] };
+        if (!previous && checks.length) task.acceptance = [...task.acceptance, ...checks];
         const cp = this.checkpointRecords(run, previous ?? task, basis, checkpointId, previous ? '보존된 작업을 새 run으로 재개할 준비를 했다.' : '작업 목표와 초기 기준을 보존했다.');
         const files = [objectFile(`tasks/${taskId}/task.yaml`, task), ...cp];
         if (!previous) files.push(textFile(`tasks/${taskId}/brief.md`, `# ${task.title}\n\n${task.goal}\n`));

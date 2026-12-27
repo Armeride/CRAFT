@@ -15,29 +15,21 @@
 - 실패를 남긴 채 "완료"로 보고하지 않는다. 실패하면 코드를 고친다.
 - `git commit --no-verify`를 사용하지 않는다. 같은 검사가 CI에서 다시 실행된다.
 
-### 실행 환경 (WSL)
+### 실행 환경
 
-- 에이전트는 WSL(Linux)에서 작업한다. 저장소는 WSL 파일시스템(예: `~/git/CRAFT`)에 클론한다. `/mnt/c`, `/mnt/d` 아래의 Windows 경로에서 작업하지 않는다. 느리고, 파일 권한과 줄바꿈이 섞인다.
-- Node와 npm은 `.node-version`과 `tools/quality/package.json`의 `engines`에 적힌 버전을 쓴다.
-- `npm run quality:setup` 전에 Semgrep을 설치한다: `uv tool install semgrep==1.185.0`. gitleaks와 osv-scanner는 setup이 Linux용 바이너리를 내려받아 sha256으로 검증한다.
-- Windows 전용 동작(경로, 프로세스 종료, 코드 페이지)을 바꿨다면 Linux에서 통과해도 CI의 Windows `check` 결과를 확인한다.
+- Windows x64 네이티브 환경에서 로컬 checkout을 열고 PowerShell과 Git for Windows를 사용한다. 드라이브 문자는 대문자로 맞춘다. 개발과 검증에 WSL을 사용하지 않는다.
+- Node와 npm은 `.node-version`과 `tools/quality/package.json`의 `engines`에 맞춘다. 새 checkout에서 `npm ci`를 실행하고 다른 환경의 `node_modules`를 복사하지 않는다.
+- `npm run quality:setup` 전에 `uv tool install semgrep==1.185.0`으로 Semgrep을 준비한다. setup은 Windows용 gitleaks와 osv-scanner의 SHA-256을 검증하고 로컬 Git 훅을 설치한다. [개발 환경과 검증](docs/DEVELOPMENT.md)을 따른다.
+- 경로·프로세스 종료·코드 페이지 등 Windows 동작 변경은 로컬에서 검증하고, 해당 CI 실행이 있으면 Windows `check` 결과도 확인한다.
 
 ### Git과 PR
 
-에이전트는 자기 GitHub App(봇 계정) 자격 증명으로 **브랜치 push와 PR 생성까지만** 한다. 머지는 관리자가 리뷰하고 승인한 뒤에 한다.
-
-- 작업은 `main`에서 갈라진 새 브랜치에서 한다. 이름은 `<에이전트>/<주제>` 형식이다(예: `codex/fix-indexer-tar-path`, `claude/web-draft-panel`).
-- 자기 브랜치에만 push한다. `main`에 push하지 않고, 다른 에이전트나 관리자의 브랜치에 push하거나 force push하지 않는다.
-- PR 본문에 다음을 적는다.
-  - 무엇을 왜 바꿨는지
-  - 실행한 검사(`check`, `check:security`)와 결과
-  - 추가한 `eslint-disable`의 위치와 이유
-  - 오탐이라고 판단한 항목(아래 형식)
-- 하지 않는 것:
-  - PR 승인·리뷰 제출, 머지, 라벨 변경, 다른 PR 닫기
-  - 저장소 설정·ruleset·Actions 설정 변경
-  - 관리자 계정의 자격 증명(`gh` 로그인, 개인 토큰, SSH 키) 사용
-- CI가 실패하면 같은 브랜치에 수정 커밋을 push한다. 원인이 앱 코드 밖(러너 환경, 게이트 설정)이라고 판단되면 고치지 말고 PR 코멘트로 보고한다.
+- 먼저 현재 브랜치·HEAD·미커밋 변경을 확인한다. 사용자가 지정한 기준과 작업 브랜치를 우선한다. 독립 작업은 기본적으로 `main`에서 새 작업 브랜치(예: `codex/fix-indexer-tar-path`)를 만든다. 기존 작업을 임의로 초기화하거나 덮어쓰지 않는다.
+- **push와 PR 생성·수정·댓글 작성은 사용자가 명시적으로 허가한 범위에서만 사용자 본인의 인증된 계정으로 수행한다.** 대상 저장소·브랜치와 허용한 작업을 확인한다. push만 허가받았다면 PR을 열지 않는다. 두 작업을 함께 허가받은 경우 그 범위에서 진행한다.
+- 기존 Git·GitHub 인증을 사용한다. 계정이 다르거나 확인되지 않으면 원격 쓰기를 멈추고 알린다. 봇 계정으로 대체하거나 토큰·키를 출력·기록하거나 인증 설정을 임의로 바꾸지 않는다.
+- 허가된 작업 브랜치에만 push한다. `main` 직접 push와 force push, PR 승인·리뷰 제출·머지·라벨 변경·다른 PR 닫기, 저장소 설정·ruleset·Actions 설정 변경은 하지 않는다. 사용자 계정으로 연 PR에도 보호 규칙을 적용한다.
+- PR 본문에는 변경 내용과 이유, `check`·`check:security` 결과, 추가한 `eslint-disable`의 위치와 이유, 오탐 후보(아래 형식)를 적는다.
+- CI 실패 시 앱 코드 문제는 같은 브랜치에서 수정·재검증한다. 러너나 게이트 문제는 설정을 바꾸지 않고 보고한다. 후속 push나 PR 댓글도 기존 허가 범위에 포함될 때만 수행한다.
 
 ### 금지
 

@@ -147,6 +147,11 @@ describe('rebuildable scoped SQLite index', () => {
     const search = (index: ProjectIndex, text: string) => index.query<Search>('search', { text, includeFiles: true }, { scopeToken: index.scopeToken });
     expect((await search(ia, '은밀한 A')).data.hits).toHaveLength(1); expect((await search(ib, '은밀한 A')).data.hits).toHaveLength(0); expect((await search(basis, '은밀한 A')).data.hits).toHaveLength(0);
     await code(ib.query('tasks', {}, { scopeToken: ia.scopeToken }), 'CONTEXT_FORBIDDEN');
+    await code(ia.queryForReceipt('tasks', {}, { scopeToken: ia.scopeToken, allowStale: true }), 'CONTEXT_FORBIDDEN');
+    await code(ia.queryForReceipt('tasks', {}, {
+      scopeToken: ia.scopeToken,
+      onPhase: async () => { await writeFile(join(a.path, 'README.md'), 'external edit during receipt read'); },
+    }), 'SOURCE_CHANGED');
     await expect(tasks.saveDraft(a.runId, 'draft.md', '새 내용\n', hash('은밀한 A 작업 원고\n'), async phase => { if (phase === 'prepared') throw new Error('INTERRUPT'); })).rejects.toThrow('INTERRUPT');
     await code(search(ia, '은밀한 A'), 'RECOVERY_REQUIRED');
     await code(ia.query('tasks', {}, { scopeToken: ia.scopeToken, allowStale: true }), 'RECOVERY_REQUIRED');
@@ -186,10 +191,16 @@ describe('rebuildable scoped SQLite index', () => {
   it('reads a pinned commit independently of current working files', async () => {
     const f = await registered(), { gitText } = await import('../../git-workspace/src/git.js'), commit = await gitText(f.root, ['rev-parse', 'HEAD']);
     const basis = await ProjectIndex.committed(f.app, f.registration.id, commit); open.push(basis);
+    resetMetrics();
     const initial = await basis.query('selected', { entityId: 'ent_overview' }, { scopeToken: basis.scopeToken });
+    expect(metricsSnapshot()['git.readCommittedFiles.canonical']?.calls).toBe(1);
     await child(f.root, 'rev_future', '미래 원고');
+    resetMetrics();
     expect((await basis.query('selected', { entityId: 'ent_overview' }, { scopeToken: basis.scopeToken })).snapshotToken).toBe(initial.snapshotToken);
     expect((await basis.query<Search>('search', { text: '미래 원고', includeHistory: true }, { scopeToken: basis.scopeToken })).data.hits).toHaveLength(0);
+    expect(metricsSnapshot()['git.readCommittedFiles.canonical']).toBeUndefined();
+    expect(initial).not.toHaveProperty('captured');
+    expect(await basis.status(basis.scopeToken)).not.toHaveProperty('captured');
   }, 60_000);
 
   it('quarantines a corrupt cache and rebuilds canonical content from files', async () => {

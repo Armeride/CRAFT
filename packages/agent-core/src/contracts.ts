@@ -1,3 +1,4 @@
+import type { BoundSelection } from "../../tasks/src/section-contracts.js";
 export type ProviderId = "codex" | "claude" | "fake";
 export type AgentState =
   | "starting"
@@ -50,6 +51,14 @@ export interface AgentAnswer {
   answers?: Record<string, string[]>;
 }
 
+export interface ToolTransfer {
+  requestBytes: number;
+  responseBytes: number;
+  resultBytes: number;
+  duplicateBodies: number;
+  omittedBodies: number;
+}
+
 export interface AgentEvent {
   sequence: number;
   type:
@@ -70,11 +79,22 @@ export interface AgentEvent {
   code?: string;
   request?: AgentRequest;
   usage?: Record<string, number>;
+  durationMs?: number;
+  transfer?: ToolTransfer;
 }
 
 import type { Perspective } from '../../domain/src/story-contracts.js';
 
 export interface AgentExecution {
+  metrics?: {
+    elapsedMs?: number;
+    usage?: Record<string, number>;
+    promptBytes?: { total: number; skills: number; continuation: number };
+    tools: {
+      name: string; calls: number; failures: number; totalMs: number; maxMs: number;
+      transfer?: ToolTransfer & { calls: number; maxRequestBytes: number; maxResponseBytes: number; maxResultBytes: number };
+    }[];
+  };
   version: 1;
   id: string;
   runId: string;
@@ -91,6 +111,8 @@ export interface AgentExecution {
   source: { entityId: string; revisionId: string } | null;
   baselineId: string;
   perspective?: Perspective;
+  selection?: BoundSelection;
+  passage?: { before: string; after?: string; revisionId?: string };
   checkpointId?: string;
   providerSession?: string;
   code?: string;
@@ -102,6 +124,7 @@ export interface AgentExecution {
 export interface AdapterContext {
   cwd: string;
   profile?: 'pov';
+  selection?: Pick<BoundSelection, "start" | "end" | "draftDigest">;
   prompt: string;
   userPrompt: string;
   model?: string;
@@ -126,4 +149,19 @@ export class AgentError extends Error {
     super(code);
     this.name = "AgentError";
   }
+}
+
+interface ReadSpan { start: number; end: number }
+export interface PassageReview {
+  prefix: string;
+  suffix: string;
+  original: string;
+  replacement: string;
+  missing: number;
+  coverage: {
+    target: "draft" | { entityId: string; revisionId: string };
+    read: ReadSpan[];
+    unread: ReadSpan[];
+    required: { unread: ReadSpan[] | null }[];
+  }[];
 }

@@ -7,6 +7,7 @@ import { crc32 } from "node:zlib";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createWebApp } from "./app.js";
+import { metricsSnapshot, resetMetrics } from "../../packages/domain/src/instrumentation.js";
 import {
   indexFixture,
   commitFixture,
@@ -52,6 +53,67 @@ function largePng(): Buffer {
 }
 
 describe("internal MCP and browser agent boundary", () => {
+  it("binds selection at HTTP start and exposes only the edit form of changes.propose", async () => {
+    const fixture = await indexFixture();
+    fixtures.push(fixture);
+    const registration = await registerLocal(fixture.app, fixture.root);
+    const tasks = new TaskService(fixture.app);
+    const run = await tasks.start(registration.id, { goal: "선택 구간" });
+    const source = { entityId: "ent_overview", revisionId: "rev_overview_a" };
+    const text = "🌊민서의 초안";
+    const selection = { ...source, start: 1, end: 3, draftDigest: hash(text) };
+    await tasks.saveDraft(run.runId, "ui-context.json", JSON.stringify({ version: 1, source }), null);
+    await tasks.saveDraft(run.runId, "ui-draft.md", text, null);
+    const port = await freePort();
+    const channel: { active?: AdapterContext } = {};
+    const app = await createWebApp({
+      appData: fixture.app, port,
+      agentAdapters: { fake: { async execute(value) {
+        channel.active = value;
+        await pause(120000, value.signal);
+      } } },
+    });
+    apps.push(app);
+    await app.listen({ port, host: "127.0.0.1" });
+    const host = "127.0.0.1:" + String(port);
+    const session = await app.inject({ url: "/api/session", headers: { host } });
+    const cookie = session.cookies.at(0);
+    if (!cookie) throw Error("Session cookie missing");
+    const headers = { host, cookie: cookie.name + "=" + cookie.value, "x-craft-csrf": session.json<{ csrf: string }>().csrf };
+    const started = await app.inject({
+      method: "POST", url: `/api/runs/${run.runId}/agents`, headers,
+      payload: { requestId: randomUUID(), provider: "fake", prompt: "이름 수정", selection },
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    const record = started.json<AgentExecution>();
+    expect(record.selection).toMatchObject(selection);
+    if (!channel.active) throw Error("Adapter missing");
+    const bearer = { host, authorization: "Bearer " + channel.active.mcp.token };
+    const rpc = (method: string, params: Record<string, unknown>) => app.inject({
+      method: "POST", url: "/mcp/" + record.id, headers: bearer, payload: { jsonrpc: "2.0", id: 1, method, params },
+    });
+    const list = (await rpc("tools/list", {})).json<{ result: { tools: { name: string; inputSchema: unknown }[] } }>();
+    expect(list.result.tools.map(tool => tool.name)).not.toContain("changes.proposeBatch");
+    const schema = list.result.tools.find(tool => tool.name === "changes.propose")?.inputSchema;
+    expect(schema).toHaveProperty("properties.edits");
+    expect(schema).not.toHaveProperty("properties.body");
+    const expectedSnapshot = (await tasks.project(run.runId)).fingerprint;
+    const full = await rpc("tools/call", { name: "changes.propose",
+      arguments: { requestId: randomUUID(), expectedSnapshot, title: "title", body: "overwrite" } });
+    expect(full.body).toContain("REQUEST_INVALID");
+    const read = await rpc("tools/call", { name: "context.read", arguments: {
+      target: "draft", range: { start: 1, end: 3 }, expectedSnapshot,
+    } });
+    expect(read.body).toContain(hash("민서"));
+    const result = await rpc("tools/call", { name: "changes.propose", arguments: {
+      requestId: randomUUID(), expectedSnapshot, draftDigest: selection.draftDigest,
+      edits: [{ start: 1, end: 3, digest: hash("민서"), replacement: "연우" }],
+    } });
+    expect(result.body).toContain("proposalId");
+    expect((await tasks.project(run.runId)).files.get(`tasks/${run.taskId}/working/ui-draft.md`)?.text).toBe("🌊연우의 초안");
+    await app.inject({ method: "POST", url: `/api/agent-executions/${record.id}/cancel`, headers, payload: {} });
+  }, 180000);
+
   it("binds client calls, preserves a typed character with its references and image, and revokes credentials on cancellation", async () => {
     const fixture = await indexFixture();
     fixtures.push(fixture);
@@ -157,8 +219,12 @@ describe("internal MCP and browser agent boundary", () => {
         (await client.listTools()).tools.map((tool) => tool.name).sort(),
       ).toEqual([
         "changes.propose",
+        "changes.proposeBatch",
         "context.build",
+        "context.coverage",
+        "context.read",
         "entity.get",
+        "entity.getMany",
         "game.context",
         "knowledge.search",
         "narrative.context",
@@ -215,19 +281,90 @@ describe("internal MCP and browser agent boundary", () => {
         },
       });
       expect(malformed.json().result.isError).toBe(true);
+      resetMetrics();
       const built = await client.callTool({
         name: "context.build",
         arguments: {},
       });
+      expect(metricsSnapshot()["fs.captureFiles.canonical"]?.calls).toBe(2);
+      expect(metricsSnapshot()["fs.captureFiles.all"]?.calls).toBe(1);
+      expect(JSON.stringify(built.content)).not.toContain("contentBase64");
       const activity = (await app.inject({ url: `/api/agent-executions/${record.id}`, headers })).json<AgentExecution>().events;
       const builds = activity.filter(event => event.tool === "context.build");
       expect(builds.filter(event => event.type === "tool.started")).toHaveLength(4);
       expect(builds.filter(event => event.type === "tool.completed").map(event => event.code ?? null)).toEqual([
         "REQUEST_INVALID", null, null, null,
       ]);
+      const briefCall = async (args: Record<string, unknown>) => {
+        const body = JSON.stringify({
+          jsonrpc: "2.0", id: "요청", method: "tools/call", params: { name: "context.build", arguments: args },
+        }, null, 2) + "\n";
+        const reply = await app.inject({
+          method: "POST", url, headers: { ...bearer, "content-type": "application/json" }, payload: body,
+        });
+        const { result } = reply.json<{ result: { content: { text: string }[] } }>();
+        const current = (await app.inject({ url: `/api/agent-executions/${record.id}`, headers })).json<AgentExecution>();
+        const transfer = current.events.at(-1)?.transfer;
+        expect(transfer).toEqual({
+          requestBytes: Buffer.byteLength(body), responseBytes: reply.rawPayload.length,
+          resultBytes: Buffer.byteLength(JSON.stringify(result)), duplicateBodies: 0, omittedBodies: 0,
+        });
+        expect(transfer?.resultBytes).toBeLessThanOrEqual(8192);
+        const value: unknown = JSON.parse(result.content.at(0)?.text ?? "null");
+        return { current, value };
+      };
+      expect((await briefCall({ mode: "unknown" })).value).toEqual({ code: "REQUEST_INVALID" });
+      expect((await briefCall({ expectedSnapshot: "0".repeat(64) })).value).toEqual({ code: "REQUEST_INVALID" });
+      expect((await briefCall({ mode: "brief", expectedSnapshot: "0".repeat(64) })).value).toEqual({ code: "BASE_CHANGED" });
+      const { current, value } = await briefCall({ mode: "brief" });
+      expect(value).toMatchObject({
+        mode: "brief", source: null, selection: null, perspective: "author",
+        draft: { state: "absent", comparison: "unavailable" },
+      });
+      expect(value).toHaveProperty("kindCounts");
+      expect(value).not.toHaveProperty("context");
+      expect(current.metrics?.promptBytes?.total).toBe(Buffer.byteLength(context.prompt));
+      expect(current.metrics?.promptBytes?.continuation).toBeGreaterThan(0);
+      expect(JSON.stringify(current.metrics)).not.toContain(context.mcp.token);
+      const samples = current.events.filter(event => event.tool === "context.build").flatMap(event => event.transfer ?? []);
+      expect(current.metrics?.tools.find(row => row.name === "context.build")).toMatchObject({
+        calls: 8, failures: 4, transfer: {
+          calls: 8, resultBytes: samples.reduce((sum, sample) => sum + sample.resultBytes, 0),
+          maxResponseBytes: Math.max(...samples.map(sample => sample.responseBytes)),
+        },
+      });
       const read = JSON.parse(
         (built.content as { text: string }[])[0]!.text,
       ) as { workingFingerprint: string };
+      const partial = await client.callTool({
+        name: "context.read",
+        arguments: { target: "baseline", terms: ["소설", "게임"], expectedSnapshot: read.workingFingerprint },
+      });
+      expect(partial.isError).not.toBe(true);
+      expect(JSON.stringify(partial.content)).toContain("passage_intro");
+      expect(JSON.stringify(partial.content)).not.toContain("contentBase64");
+      const progress = await client.callTool({ name: "context.coverage", arguments: {} });
+      expect(progress.isError).not.toBe(true);
+      expect(JSON.stringify(progress.content)).toContain("unreadDocuments");
+      const validation = await client.callTool({ name: "project.validate", arguments: { mode: "summary" } });
+      expect(validation.isError).not.toBe(true);
+      expect(JSON.stringify(validation.content)).toContain("blockingDiagnostics");
+      expect(JSON.stringify(validation.content)).not.toContain("directStatus");
+      const badRange = await client.callTool({
+        name: "context.read", arguments: { target: "draft", range: { start: -1, end: 2 } },
+      });
+      expect(badRange.isError).toBe(true);
+      expect(JSON.stringify(badRange.content)).toContain("REQUEST_INVALID");
+      const invalidBatch = await client.callTool({
+        name: "changes.proposeBatch",
+        arguments: {
+          requestId: randomUUID(), expectedSnapshot: read.workingFingerprint,
+          items: [{ temporaryId: "valid", title: "Draft", body: "text" },
+            { temporaryId: "invalid", title: "No approval", body: "text", select: true }],
+        },
+      });
+      expect(invalidBatch.isError).toBe(true);
+      expect(JSON.stringify(invalidBatch.content)).toContain("itemIndex");
       const args = {
         requestId: randomUUID(),
         expectedSnapshot: read.workingFingerprint,

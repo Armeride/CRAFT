@@ -1,6 +1,7 @@
+import en from './en.json';
 import { describe, expect, it } from 'vitest';
 import { defaults, fontName, normalizePreferences, settingsRegistry } from './preferences.js';
-import { ko, en } from './i18n.js';
+import { ko } from './i18n.js';
 import { graphEngines, resolveGraphEngine } from './graph-engines.js';
 describe('local preference contract', () => {
   it('follows system by default and rejects unsafe or future stored settings without touching content', () => {

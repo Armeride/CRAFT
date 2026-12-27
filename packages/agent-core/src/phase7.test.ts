@@ -9,10 +9,12 @@ import {
   indexFixture,
   removeIndexFixture,
 } from "../../indexer/src/test-helpers.js";
+import { hash } from "../../project-fs/src/files.js";
 import { rawObject } from "../../project-fs/src/content.js";
 import type { Checkpoint, Task } from "../../schema/src/generated.js";
 import { registerLocal } from "../../tasks/src/projects.js";
 import { resumeContext } from "../../tasks/src/resume-context.js";
+import { changeFollowUp, preview } from "../../tasks/src/handoff.js";
 import { TaskService } from "../../tasks/src/service.js";
 import type { AgentRequest, ProviderId } from "./contracts.js";
 import { detectAgent } from "./detect.js";
@@ -110,6 +112,7 @@ it("recovers pinned instructions and external operation receipts when switching 
     tool: "publish",
     arguments: { document: "scene", lost: true },
   };
+  const target = { entityId: "ent_overview", revisionId: "rev_overview_a" };
   const sendResult = "First provider planned the opening scene.";
   const changes = new EventEmitter();
   const first = new AgentService(f.app, {
@@ -123,6 +126,9 @@ it("recovers pinned instructions and external operation receipts when switching 
         execute: async (context) => {
           expect(context.prompt).toContain("Confirm border names");
           expect(context.prompt).toContain("builtin:scene-writing");
+          await context.tool("knowledge.search", { text: "기획", evidence: { kind: "sourcebook", target } });
+          await context.tool("context.read", { target, range: { start: 0, end: 3 } });
+          await context.tool("context.read", { target: "draft" });
           const queued = await context.tool(ledgerTool, publish);
           expect(queued).toMatchObject({
             state: "pending",
@@ -146,9 +152,24 @@ it("recovers pinned instructions and external operation receipts when switching 
       claude: {
         execute: async (context) => {
           expect(context.prompt).toContain(sendResult);
+          expect(context.prompt).toContain("Recheck opening passage");
+          expect(context.prompt).not.toContain("idempotency_key");
           expect(context.prompt).toContain("Confirm border names");
           expect(context.prompt).toContain("setting-specific instruction");
           expect(context.prompt).toContain("builtin:scene-writing");
+          const coverage = await context.tool("context.coverage", {});
+          expect(coverage).toMatchObject({
+            summary: { documents: 2, unreadDocuments: 2, required: 1, unreadRequired: 1 },
+            rows: [
+              { target, read: [{ start: 0, end: 3 }], unread: [{ start: 3 }] },
+              { target: "draft", read: [], unread: [{ start: 0, end: 7 }] },
+            ],
+          });
+          await context.tool("context.read", { target: "draft" });
+          await context.tool("entity.get", target);
+          expect(await context.tool("context.coverage", {})).toMatchObject({
+            summary: { unreadDocuments: 0, unreadRequired: 0 },
+          });
           const statuses = await context.tool("external.status", {});
           expect(statuses).toEqual(
             expect.arrayContaining([
@@ -235,6 +256,7 @@ it("recovers pinned instructions and external operation receipts when switching 
       }),
       null,
     );
+    await firstApp.saveDraft(run.runId, "ui-draft.md", "original", null);
     await new ExternalProfiles(f.app).save(profile);
     const started = await first.start(
       run.runId,
@@ -264,6 +286,11 @@ it("recovers pinned instructions and external operation receipts when switching 
       `tasks/${run.taskId}/task.yaml`,
     );
     expect(task.skills).toHaveLength(2);
+    const { passage } = preview(original, task, { ...target, start: 0, end: 5 });
+    const add = { action: "add" as const, expectedDigest: null, checkpointId: task.latest_checkpoint,
+      passage, text: "Recheck opening passage" };
+    await changeFollowUp(firstApp, run.runId, add);
+    await expect(changeFollowUp(firstApp, run.runId, add)).rejects.toThrow("BASE_CHANGED");
     const originalRun = (await firstApp.run(run.runId)).run;
     const fresh = await registerLocal(recoveredApp, f.root);
     const restoredTasks = new TaskService(recoveredApp);
@@ -274,6 +301,11 @@ it("recovers pinned instructions and external operation receipts when switching 
       originalRun.headCommit!,
     );
     const reconstructed = await resumeContext(restoredTasks, resumed.runId);
+    expect(reconstructed.handoff.requests).toMatchObject([
+      { ...passage, checkpointId: task.latest_checkpoint, text: add.text, state: "open", evidence: "current" },
+    ]);
+    expect(reconstructed.handoff.unfinished).toEqual([]);
+    expect(JSON.stringify(reconstructed)).not.toContain("idempotency_key");
     expect(reconstructed).toMatchObject({
       goal: "Recover the first chapter",
       decisions: ["Confirm border names"],
@@ -297,6 +329,7 @@ it("recovers pinned instructions and external operation receipts when switching 
     );
     expect(await new ExternalProfiles(recoveredApp).list()).toEqual([]);
     await new ExternalProfiles(recoveredApp).save(profile);
+    await restoredTasks.saveDraft(resumed.runId, "ui-draft.md", "changed", hash("original"));
     const switched = await second.start(
       resumed.runId,
       {

@@ -6,11 +6,9 @@
 - 추가 개정: 2026-11-11. 사용자 요청과 후속 답변에 따라 UI 전체 한국어·영어 i18n, 일반 요소의 시간·트리거·조건부 상태 변화를 추가했다.
 - UI 개정: 2026-11-11. 초안 피드백으로 시스템 테마·분류 설정/글꼴·통합 탐색/대시보드·패널 조절·요소별 대화/문서 작업을 추가했다.
 - 그래프 개정: 2026-11-13. 오픈소스 후보 검토와 엔진 교체/사용자 설정, 관계 중심 군집·확대/이동 캔버스를 추가했다.
-- 상태: 제품 설계 기준. 단계 0~8의 구현과 검증은 [구현 상태](IMPLEMENTATION_STATUS.md)를 따른다. 두 실제 실행기는 단계 6에서 시험했고, 체크포인트 재개·스킬·외부 MCP는 단계 7에서 검증했다. 새 UI 변경은 별도 작업으로 관리한다. 상태 평가·시점/개체 비교와 도메인 조회는 단계 8에서 구현했다. 전체 제품 인수와 배포 검증은 후속 단계다. 한 단계 완료 후 대기한다.
-- 제품명: CRAFT(Context, References, Agents, Files, Tasks)
-- 대상 독자: 이 대화 없이 새 Codex 세션에서 개발을 시작하는 구현자.
-- 짝 문서: [START_HERE.md](START_HERE.md) — 새 세션 시작 지시문과 구현 순서.
-- 검토 문서: [REVIEW_NOTES.md](REVIEW_NOTES.md) — v1.1 검토 이력과 v1.2 추가 요구·설계 경계.
+- 2026-12-19 정리. 제품명은 CRAFT(Context, References, Agents, Files, Tasks)다. 이 명세는 제품 계약을 설명한다. 문서 버전과 파일 스키마 버전은 독립적이다.
+- [개발 시작](START_HERE.md) · [요구사항 분류](REQUIREMENTS.md) · [설계 검토 이력](REVIEW_NOTES.md)
+- [구현 상태](IMPLEMENTATION_STATUS.md)에서 단계 0~9와 작업 010~021B의 검증 범위를 확인한다. 이후 실제 자료 검증은 [독립 이전 시험](MIGRATION_TRIAL.md)을 따른다.
 
 ### 주요 절 바로가기
 
@@ -40,9 +38,7 @@
 
 2026-11-11 추가 사용자 요구는 UI 모든 요소의 다국어 지원과, 소설·게임 요소가 시간·트리거·조건에 따라 갖는 상태의 관리다. 초기 UI 언어는 **한국어·영어**, 게임 범위는 **기획 규칙 작성과 가정 입력에 따른 상태 조회·비교**로 확인했다. 실제 게임 실행·실시간 연동은 이번 요구가 아니다. 아래의 구체적인 조건 평가·파일 계약 선택은 요구를 실현할 설계 기준으로 구분한다. 문서 버전 1.2는 제품 core/extension schema 버전 2를 뜻하지 않는다.
 
-개발 계획의 첫 작업 범위와 제품 전체 요구를 구분한다. 단계 0~2를 끝냈다는 이유로 소설·게임·두 실행기까지 지원하는 제품이 완료됐다고 표시하지 않는다. 사용자가 필요한 세부 기능을 줄이는 변경은 확인해야 하지만, 20절의 기술 기본값은 구현자가 ADR로 결정해 진행한다.
-
-예시의 ID, 수치, 인물, 경로는 설명용이다. 기술 스택의 정확한 패키지 버전과 외부 CLI 프로토콜은 구현 시 공식 문서 및 설치 버전으로 검증하고 lockfile에 고정한다. 이 문서에서 제안하는 내부 API와 파일 형식은 기존 제품의 기능이 아니라 새로 구현할 사양이다.
+확정 요구를 바꾸는 결정은 사용자와 확인한다. 기술 선택은 20절의 기본값과 ADR을 따른다. ID·수치·인물·경로와 내부 API 예시는 설명용이다. 현재 파일 형식과 지원 명령은 구현과 테스트에서 확인한다.
 
 ## 1. 제품 목표와 배경
 
@@ -193,18 +189,18 @@
 | 영역 | 기본 선택 | 주의점 |
 |---|---|---|
 | 언어 | TypeScript | 공통 도메인은 런타임 의존성 최소화 |
-| 런타임 | Node.js의 지원 중인 LTS | 정확 버전은 착수 시 고정, Bun 전용 기능은 core에서 금지 |
-| 프런트엔드 | React + Vite | UI 라이브러리는 착수 시 선택 |
+| 런타임 | Node.js와 npm | [고정 버전](DEVELOPMENT.md) 사용, Bun 전용 기능은 core에서 금지 |
+| 프런트엔드 | React + Vite | i18next와 react-i18next로 한국어·영어 제공 |
 | 서버 | Fastify | 로컬 REST API 및 SSE |
 | 원본 형식 | UTF-8 YAML + Markdown + JSON Schema | YAML 안전 파싱, 임의 코드·사용자 태그 실행 금지 |
-| 스키마 | JSON Schema Draft 2020-12 + Ajv | Zod는 API 검증 보조. 디스크 형식의 기준은 JSON Schema |
-| 색인 | SQLite + FTS5 | SQLite 드라이버는 Node·배포환경 실험 후 고정 |
+| 스키마 | JSON Schema Draft 2020-12 + Ajv | 디스크 형식의 기준은 JSON Schema |
+| 색인 | SQLite + FTS5 | better-sqlite3는 색인 worker에서 실행 |
 | 프로세스 | 런타임별 spawn 어댑터 | shell 문자열 조립 금지, Windows shim 별도 검증 |
 | 작업 큐 | 앱 제어 서비스 + 재구축 가능한 큐 색인 | Redis 없이 시작 |
 | UI 이벤트 | SSE + HTTP 명령 | 재접속 이벤트 커서 지원 |
-| 에이전트 | Codex App Server / Claude Code CLI 및 필요시 Agent SDK | 버전별 capability 탐지 |
+| 에이전트 | Codex App Server / Claude Code CLI와 Agent SDK | 버전별 capability 탐지 |
 | 도구 연결 | MCP TypeScript 기반 서버 | 내부 API와 같은 도메인 서비스를 호출 |
-| 테스트 | Vitest, 브라우저 E2E 도구 | Git fixture와 가짜 실행기 필수 |
+| 테스트 | Vitest, Playwright와 axe | Git fixture와 가짜 실행기 필수 |
 
 ### 4.2 구성도
 
@@ -225,11 +221,11 @@
                  └─ 허용된 외부 MCP → 외부 API
 
 원본: Git 프로젝트 파일 / 작업 브랜치 / 기준 묶음
-파생: worktree별 SQLite·전문 검색·임베딩
+파생: worktree별 SQLite·전문 검색
 로컬 실행 보조: 프로세스 정보·이벤트 로그·자격증명 연결
 ```
 
-의존 방향은 `UI/REST/MCP → application services → domain → filesystem/git/index adapters`다. MCP에만 구현한 핵심 로직을 만들지 않는다. Git·파일·SQLite·실행기 어댑터는 교체 가능해야 한다.
+UI·REST·MCP는 공통 서비스를 통해 도메인 규칙을 사용한다. domain·schema는 상위 패키지를 import하지 않는다. MCP에만 구현한 핵심 로직을 만들지 않는다. Git·파일·SQLite·실행기 어댑터는 교체 가능해야 한다.
 
 ### 4.3 로컬과 원격의 의미
 
@@ -740,6 +736,14 @@ v1 시간 모델은 작품 내 명시적 정렬 키 `world_tick`(정수)와 `eve
 
 의미 검색만으로 상태·정본을 판단하지 않는다. 한국어는 Unicode 정규화·별칭 정확 조회를 우선 제공하고 FTS5 tokenizer를 실제 원고로 검증한다. trigram을 사용하더라도 1~2글자 이름을 별도 ID/별칭 경로로 처리한다. 의미 검색은 MVP 필수가 아니며 embedding provider/version/chunking/content hash를 캐시 키에 포함한다.
 
+[019 검색 순위](tasks/019-search-ranking.md)는 일반 전문 검색에서 제목·별칭·소제목 일치를 우선한다. 원문을 지정한 작가용 근거 선별에서는 직접 연결과 검색어가 일치하는 역참조를 함께 반영한다. 순위는 검토·확정 상태나 접근 권한을 바꾸지 않는다. [ADR-028](adr/028-search-ranking.md)을 따른다.
+
+[020 요청한 산출물과 근거 검증](tasks/020-output-validation.md)은 새 수동 작업에서 명시한 제목·근거 리비전과 실제 제안·열람 구간을 대조한다. 등록된 계산만 검산하며 사용자 검토와 승인은 별도다. [ADR-029](adr/029-output-checks.md)를 따른다.
+
+[021A 작업 인계와 후속 요청](tasks/021a-handoff.md)은 작업자가 지정한 리비전·구간과 요청의 미결 상태를 보존한다. 보류·재작업과 통합을 구분하고, 기준이 달라지거나 실행 결과를 확인할 수 없으면 재확인하도록 표시한다. 관점 제한 실행에는 이 문맥을 전달하지 않는다. [ADR-030](adr/030-task-handoff.md)을 따른다.
+
+[021B 비교](tasks/021b-independent-review.md) 후 기본 실행은 하나로 유지한다. 독립 검토의 자동 배정과 병합은 지원하지 않는다. 사용자가 다른 실행기로 전환할 때는 위 인계 절차를 따른다. [ADR-031](adr/031-independent-review.md)에 판단 근거를 기록한다.
+
 ### 9.2 문맥 구성 순서
 
 1. 프로젝트, snapshot, baseline, scope, 시점, perspective를 고정한다.
@@ -752,7 +756,13 @@ v1 시간 모델은 작품 내 명시적 정렬 키 `world_tick`(정수)와 `eve
 
 context manifest에는 요소 ID/리비전/anchor, 본문 지문, baseline Git snapshot, 검색 조건, 문맥 구성기 버전, 선택한 스킬 버전을 포함한다. 동적 상태를 사용하면 시점·actor·가정/사건 입력·상태 평가 정책 버전과 digest도 고정한다. 가정 결과는 그 가정과 함께 표시하며 confirmed 세계 사실로 섞지 않는다. 출력은 본문과 manifest를 분리한다. 대규모 원고 전체를 매번 주입하지 않는다.
 
+[현재 문맥 조회](../packages/agent-core/src/knowledge.ts)는 작가 모드에서 기본으로 원본 또는 목록과 작업 초안을 함께 반환한다. [015A](tasks/015a-brief-context.md)의 선택형 `brief`는 고정 원본과 현재 초안의 상태를 MCP 결과당 8 KiB 이내로 제공한다. 요약을 받은 사실로 본문 열람을 기록하지 않는다. [015B](tasks/015b-section-reads.md)의 `context.read`는 반환한 구간과 지문만 열람 근거로 남긴다. 선택한 근거를 읽었다는 사실만으로 수정 범위나 사용자 승인 범위가 늘어나지 않는다.
+
+[015D](tasks/015d-evidence-selection.md)의 `knowledge.search`에 `evidence`를 지정하면 장면 시점, 고정 원문 또는 게임 규칙의 적용 범위에 맞춰 필수 근거와 일반 관련 자료를 나눈다. [ADR-020](adr/020-evidence-selection.md)에 따라 고정 대상·구간·지문·이유와 누락을 열람 기록과 분리한다. 인물·독자 관점에서는 실행에서 허용한 공개 표현에만 위치와 지문을 부여한다.
+
 ### 9.3 재개 계약
+
+[018 결정 이력](tasks/018-decision-reuse.md)은 새 리비전을 만든 제안과 사용자의 검토 기록을 대조한다. [ADR-027](adr/027-decision-reuse.md)에 따라 수락 여부, 통합 대상의 소비 기록, 현재 기준의 선택을 각각 표시한다. 원래 근거를 확인할 수 없으면 미확인 사유를 남긴다. 관점 제한 실행에는 이력을 전달하지 않는다.
 
 `resume`는 CLI 세션 ID만 여는 기능이 아니다. 작업 목표, 기준, 마지막 결과, 결정, 미해결 질문, 다음 행동을 복원한다.
 
@@ -766,6 +776,8 @@ context manifest에는 요소 ID/리비전/anchor, 본문 지문, baseline Git s
 - 최신 체크포인트와 중단 원인.
 
 공급자 세션이 존재하면 활용할 수 있다. 없으면 같은 자료로 새 세션을 만든다. 기준이 변경됐으면 변경된 의존성을 먼저 보여주고 재문맥화한다. 모델의 저장되지 않은 내부 추론이나 모든 대화 뉘앙스 복구를 보장하지 않는다.
+
+[015E](tasks/015e-validation-resume.md)의 작가용 `context.coverage`는 실행 시작 시 고정한 Git 커밋에서 작업·원래 기준·실행별 입력 manifest와 일치하는 열람 기록을 찾는다. 조회 기준과 본문·구간 지문이 일치하는 범위만 합친다. 공개 표현, 요약과 근거 선별은 원문 열람으로 기록하지 않는다. [ADR-021](adr/021-validation-and-read-coverage.md)에 따라 복원한 기록은 미열람 범위를 파악하는 데만 사용한다.
 
 ### 9.4 삭제 복원 시험의 범위
 
@@ -817,6 +829,12 @@ worktree 파일 변경은 해당 색인에만 반영한다. 핵심 조회 응답
 
 ### 10.3 변경안 및 낙관적 동시성
 
+[015C 구간 수정](tasks/015c-section-edits.md)에서 사용자는 작가 실행을 시작할 때 기존 요소의 고정 리비전과 현재 초안 지문, 수정 허용 범위를 지정한다. 범위는 유니코드 코드 포인트 기준 `[start, end)`다. 이 실행은 해당 범위 안에서 전체를 확인한 구간만 교체할 수 있다. 작업 잠금 안에서 대상·작업·초안·구간 지문을 검사한다. 다른 위치에서 같은 문구가 발견돼도 자동으로 옮기지 않는다. 범위 밖의 바이트와 앵커를 보존하며, 여러 편집은 한 미채택 리비전과 제안으로 저장한다.
+
+[016A 장문 열람과 구간 선택](tasks/016a-passage-review.md)에서 웹 편집기는 LF로 표시한 UTF-16 선택 위치를 저장 원문에 대응시킨다. 사용자가 지정한 구간과 지문이 유효해야 실행할 수 있다. [ADR-022](adr/022-passage-review.md)에 따라 실행 직전 초안과 제안 리비전을 비교하고 같은 실행의 작업본 열람 범위를 표시한다.
+
+[016B 출처별 제안·결정·영향 검토](tasks/016b-proposal-review.md)는 작업의 제안 ID와 고정 리비전으로 대상을 구별한다. [ADR-023](adr/023-proposal-review.md)에 따라 부모·제안 입력·명시적 참조, 리비전 차이, 해당 리비전의 채택을 가정한 진단과 역참조를 조회한다. 검토 수락·거절·수정 요청은 대상 리비전과 의존 입력에 묶이며 채택이나 통합을 실행하지 않는다.
+
 ```yaml
 # tasks/task_01/proposals/proposal_01.yaml
 id: proposal_01
@@ -843,14 +861,16 @@ proposal은 의도 레코드이며 Git diff 자체를 대체하지 않는다. �
 
 ### 10.4 통합 절차
 
+사용자가 제안별로 통합 선택·보류·재작업을 기록하면 작업 브랜치의 체크포인트에 보존한다. [통합 서비스](../packages/tasks/src/integration.ts)는 미처리 제안 중 요청한 항목을 검사한다. [ADR-024](adr/024-selective-integration.md)에 따라 부분 통합에서는 대상 커밋에 선택한 변경과 필요한 파일만 더한다. 작업 브랜치의 초안과 보류 자료는 그 브랜치에서 재개한다. 대상 작업의 `consumed_proposals`에는 반영한 제안 ID를 누적한다.
+
 1. 작업 결과·체크포인트를 커밋해 보존한다.
 2. 대상 브랜치의 현재 head를 다시 읽는다.
 3. 필요시 작업 브랜치의 스키마를 대상 버전으로 변환한다.
 4. 전용 통합 worktree에서 현재 target과 결과를 통합한다. 활성 사용자의 dirty 폴더에 직접 merge하지 않는다.
 5. Git 충돌 및 의미상 충돌을 검증한다.
 6. diff·진단·반영할 기준 변경을 UI에 보여준다.
-7. 사용자가 검토한 결과 또는 미리 정한 정책에 따라 target을 반영한다. 검토 이후 head가 바뀌면 재검증한다.
-8. 원격 push는 별도 명시 작업으로 제공한다.
+7. 사용자가 실제 diff를 확인하고 승인한 후보를 반영한다. 검토 이후 대상이나 작업 커밋이 바뀌면 다시 검증하고 승인을 받는다.
+8. 로컬 통합 뒤 원격에 자동으로 push하지 않는다. 원격 보존은 별도 작업이다.
 
 대상 브랜치가 다른 worktree에 checkout되어 있으면 그 브랜치 ref만 뒤에서 강제로 이동하지 않는다. 첫 구현에서는 대상 작업 공간이 clean이고 앱이 쓰기 잠금을 확보한 경우 안전한 Git 통합 명령으로 반영한다. 그렇지 않으면 검증된 통합 브랜치를 보존하고 반영 대기로 둔다.
 
@@ -954,27 +974,20 @@ pending 승인·질문은 run에 귀속되며 token·프로세스가 사라지�
 ### 12.1 실행기 탐지
 
 - PATH 탐색 + 사용자 지정 실행 경로를 지원한다. 버전 확인은 로컬 명령으로 수행하고 감지만을 위한 유료 모델 호출은 하지 않는다.
-- Windows 네이티브와 WSL은 별도 runner다. 첫 지원은 Windows 네이티브를 우선 검증하고 WSL은 별도 capability로 표시한다.
+- 실행기는 Windows 네이티브 환경에서 검증한다. 지원 기능은 실행기별로 탐지한다.
 - 실행 경로·버전·로그인 상태는 분리해 표시한다. 인증 상태를 확인할 수 없으면 unknown이며 로그인됐다고 추정하지 않는다.
 - CLI별 설정 위치·로그인 방법은 공급자 공식 방식으로 연결한다. 인증 파일을 브라우저로 전달하지 않는다.
 - 설치되었어도 요구 기능이 없는 버전은 제한 실행 또는 업데이트 필요로 표시한다.
 
-### 12.2 공통 인터페이스 제안
+### 12.2 실행기 계약
 
-```ts
-interface AgentAdapter {
-  detect(): Promise<AgentInstallation[]>;
-  capabilities(installation: AgentInstallation): Promise<Capabilities>;
-  start(spec: RunSpec): AsyncIterable<AgentEvent>;
-  respond(requestId: string, answer: UserAnswer): Promise<void>;
-  interrupt(runId: string): Promise<void>;
-  resume(spec: ResumeSpec): AsyncIterable<AgentEvent>;
-}
-```
+[공통 타입](../packages/agent-core/src/contracts.ts)의 `AgentAdapter.execute(context)`는 작업 폴더·선택한 설치 정보·지시·MCP 연결·중단 신호를 받고 공통 이벤트를 보낸다. [실행 서비스](../packages/agent-core/src/service.ts)가 질문과 승인, 상태 전이, 결과 검증과 체크포인트를 관리한다. 실행기마다 스트리밍·중단·승인·질문·MCP·세션 재개·사용량 보고 지원 여부를 구분한다.
 
-capability 예: streaming, resume, interruption, interactiveApproval, userQuestions, structuredOutput, skills, mcp, usageReporting. 지원되지 않는 기능은 UI에서 비활성화한다. 각 어댑터는 공급자 이벤트를 정규화하면서 원시 이벤트도 로컬 진단용으로 남길 수 있다.
+[실행 계측](tasks/012-agent-metrics.md)은 경과 시간과 도구별 호출 수·실패 수·누적 시간·최대 시간, 공급자가 보고한 사용량을 기록한다. 미보고는 0과 구별한다. 현재는 공급자 고유 세션을 재사용하지 않고 [보존 자료로 새 세션을 구성](RESUME_AND_TOOLS.md)한다.
 
 공통 이벤트: `run.started`, `message.delta`, `tool.started`, `tool.completed`, `approval.requested`, `input.requested`, `usage.updated`, `artifact.created`, `run.completed`, `run.failed`, `run.cancelled`. 사용량은 공급자가 제공하는 범위만 표시하고 구독 사용을 임의 달러 금액으로 환산하지 않는다.
+
+실행 이벤트와 화면 갱신 알림은 구분한다. 메시지와 사용량은 매번 저장하고 실행 화면에만 `agent.progress`로 알린다. 제안 생성과 실행 종료 등 작업을 다시 확인해야 하는 시점에는 `task.changed`로 알린다. [ADR-026](adr/026-streaming-and-image-budget.md)을 따른다.
 
 ### 12.3 Codex 연결
 
@@ -984,13 +997,11 @@ App Server 연결부는 initialize, thread/turn, event stream, 요청 응답, in
 
 ### 12.4 Claude 연결
 
-첫 실행 경로는 `claude -p`와 structured event 출력이다. 실시간 이벤트 예시는 공식 문서에서 `--output-format stream-json --verbose --include-partial-messages`를 안내한다. 정확한 인수 조합은 설치 버전에서 검증한다.
-
-대화 중 승인·질문 응답·추가 지시가 CLI 경로에서 충분하지 않으면 공식 TypeScript Agent SDK 연결을 추가한다. SDK의 인증·CLI 활용 방식·배포 요구를 실제 버전으로 검증한다. SDK가 설치된 사용자 CLI와 완전히 같은 설정을 자동 공유한다고 가정하지 않는다. 비대화형 실행에서 사용자 입력이 필요한데 전달할 수 없으면 명확한 제한을 표시하고 승인 우회를 기본값으로 삼지 않는다.
+[Claude 어댑터](../packages/agent-core/src/claude.ts)는 설치된 실행기와 TypeScript Agent SDK를 연결한다. 스트리밍 메시지, 질문·도구 승인과 종료 상태를 공통 형식으로 변환한다. 일반 작업과 [관점 제한 작업](DOMAIN_WORKFLOW.md#장면과-관점)의 도구와 원본 접근 범위를 구별한다. 실제 설치에서 검증한 범위는 [작업 006](tasks/006-agent-runners.md)과 [008](tasks/008-domain-queries.md)을 따른다.
 
 ### 12.5 스킬 관리
 
-앱 기본 스킬, 프로젝트 스킬, 사용자·공급자 스킬을 출처별로 구분한다. 앱 기본 스킬은 릴리스에 고정하고 작업 manifest에 version+digest를 기록한다. 완전한 재현이 필요하면 프로젝트에 스킬 사본을 고정한다. 사용자 스킬은 명시적으로 가져오지 않는 한 Git에 자동 복사하지 않는다.
+앱 기본 스킬, 프로젝트 스킬, 사용자·공급자 스킬을 출처별로 구분한다. 사용자가 [실행에 선택한 스킬](RESUME_AND_TOOLS.md#스킬-사용)은 개인 스킬까지 원문 사본·버전·지문을 Git 작업 브랜치에 보존한다. 가져온 문서에 포함된 지침이나 스킬을 자동으로 선택하지 않는다.
 
 초기 제공 스킬:
 
@@ -1000,11 +1011,23 @@ App Server 연결부는 initialize, thread/turn, event stream, 요청 응답, in
 4. `change-impact`: 기계적 역참조 결과를 해석하고 검토 우선순위 제안.
 5. `consistency-review`: 기계 검사의 범위 밖인 의미상 모순 후보 제시.
 
-공통 원본은 SKILL.md와 비밀 없는 skill manifest다. Codex/Claude별 발견 경로·호출법·metadata 차이는 adapter가 처리한다. 공급자에 없는 tool 이름을 공통 스킬에 하드코딩하지 않는다. 필수 검증은 스킬 실행 여부와 무관하게 코드로 실행한다.
+공통 원본은 `SKILL.md`와 비밀 없는 `skill.yaml`이다. 선택한 스킬은 실행기에 텍스트 지시로 전달한다. 공급자에 없는 tool 이름을 공통 스킬에 하드코딩하지 않는다. 필수 검증은 스킬 실행 여부와 무관하게 코드로 실행한다.
 
 ### 12.6 MCP의 두 역할
 
-**내부 서버**: `knowledge.search`, `entity.get`, `references.reverse`, `context.build`, `task.checkpoint`, `changes.propose`, `project.validate`를 제공한다. 프로젝트 파일 쓰기는 검증된 application command로 수행한다.
+[내부 MCP](../packages/agent-core/src/knowledge.ts)는 실행에 연결된 프로젝트·작업·관점을 유지한다.
+
+| 범위 | 도구 | 동작 |
+|---|---|---|
+| 공통 조회 | `knowledge.search`, `entity.get`, `references.reverse`, `context.build` | 제한 관점에서는 이 네 도구만 제공하고 허용된 공개 표현으로 결과를 제한한다. |
+| 작가 조회 | `context.read`, `context.coverage`, `entity.getMany`, `state.evaluate`, `state.compare`, `narrative.context`, `game.context`, `project.validate` | 구간 검색·조회와 열람 범위, 고정 리비전 조회, 가정과 상태 평가, 도메인 조회·검증 |
+| 작가 작업 | `task.checkpoint`, `changes.propose`, `changes.proposeBatch` | 체크포인트 보존과 미채택 새 리비전 제안. 검토·채택·통합은 사용자 절차로 분리한다. |
+
+`project.validate`는 전체 분석을 유지한다. 기본 호출은 전문을 반환하고 `mode`가 `summary`이면 집계와 분석 지문을, `details`이면 진단·노드·업데이트·순환 요소·문맥 검사 내역을 페이지로 반환한다.
+
+[일괄 처리](tasks/014-agent-batches.md)는 1~32개 항목을 다룬다. 조회는 항목별 결과를 입력 순서대로 반환하고 제안은 요청 전체를 함께 검증·저장한다. 동일 요청을 재전송할 때는 같은 요청 ID와 내용을 사용한다. [017](tasks/017-streaming-memory.md)부터 단건·묶음 제안 모두 요청당 고유 PNG 최대 8장, 원본 합계 최대 8 MiB로 제한한다. 상한을 넘기면 요청 전체를 거부한다.
+
+선택 범위가 있는 작가 실행에서는 `changes.propose`에 `edits` 1~12개를 보내며 전문 제안과 묶음 제안을 허용하지 않는다. 각 편집의 위치와 지문은 같은 실행·작업 상태에서 필터 없이 읽은 초안 구간과 일치해야 한다. 선택이 없는 작가 실행에서는 기존 전문·묶음 제안을 유지한다.
 
 **외부 연결**: 외부 MCP가 제공하는 API를 사용한다. MCP가 없는 서비스는 필요한 기능만 wrapper로 노출할 수 있다. UI에서 스킬·연결을 고를 때 실제 인증·권한·실행 가능 여부를 구분한다.
 
@@ -1067,7 +1090,7 @@ cache key는 로컬 repository registration, worktree identity, core/extension s
 
 파일 watcher + 파일 지문으로 변경을 감지하고 바뀐 노드 및 역참조 폐쇄를 재계산한다. baseline·스키마·scope 정책 변경은 영향 범위가 크므로 전체 재구축을 허용한다. 삭제·rename도 처리하고 주기적으로 원본과 대조한다. 앱 관리 쓰기는 즉시 generation을 갱신해 watcher 전달 지연을 보완한다.
 
-단계 4는 source epoch·요청 시 hash 대조/자동 refresh와 파일·revision·FTS 행의 증분 갱신을 구현했다. 그래프·진단은 정확성을 우선해 전체 재분석한다. background watcher는 단계 5의 UI 갱신 힌트, 영향 closure 최적화/목표 규모 성능 검증은 단계 9에 남긴다.
+단계 4는 source epoch·요청 시 hash 대조/자동 refresh와 파일·revision·FTS 행의 증분 갱신을 구현했다. 그래프·진단은 정확성을 우선해 전체 재분석한다. 파일 감시 이벤트는 UI 갱신 힌트로 사용한다. [규모별 측정](tasks/009-release-acceptance.md#성능-재현)과 [조회 재사용](tasks/013-agent-snapshot-reuse.md)의 한계를 구분한다.
 
 ## 14. 스키마 버전과 마이그레이션
 
@@ -1272,7 +1295,7 @@ slash command는 도메인 API의 편의 표현이다. 특정 CLI가 이 명령�
 - 서버 진단은 code/params/details로 번역하고 경로·사용자 입력·외부 도구 원문은 데이터로 안전하게 삽입한다. 프로젝트 원고·사용자 작성 이름·에이전트 출력·외부 로그 자체를 자동 번역하는 기능은 요구에 포함하지 않는다. 앱이 붙이는 제목·설명·상태·오류 요약은 번역한다.
 - locale 변경은 미저장 초안·폼 값·선택 기준·작업 상태를 보존한다. 정본 파일·review/semantic digest·상태 평가를 갱신하지 않으며 숫자 표시만 바뀌어 의미 diff가 생겨서는 안 된다.
 - 한국어/영어 catalog의 key·변수·복수형 누락, 하드코딩한 앱 문구, 접근성 설명 누락을 검증한다. 개발 중 누락은 드러내고 CI에서 거부한다. 배포 중 예외적 누락은 기본 한국어 메시지로 fallback하되 진단하고, 공식 언어 전체 지원의 통과로 간주하지 않는다.
-- 긴 영어 문구·긴 번역·변수 경계·글꼴·줄바꿈·레이아웃과 키보드/스크린리더 언어를 시험한다. 단계 5부터 화면 E2E와 catalog 검사를 통과하고 단계 6~8의 추가 화면도 같은 gate를 따른다. i18n 라이브러리/리소스 배치는 단계 5 착수 시 ADR과 정확 버전으로 결정한다.
+- 긴 영어 문구·긴 번역·변수 경계·글꼴·줄바꿈·레이아웃과 키보드/스크린리더 언어를 시험한다. 단계 5부터 화면 E2E와 catalog 검사를 통과하고 단계 6~8의 추가 화면도 같은 gate를 따른다. i18n 라이브러리와 리소스 배치는 [ADR-012](adr/012-web-draft-and-local-session.md)를 따른다.
 
 ### 15.5 설정과 통합 작업 공간
 
@@ -1300,7 +1323,7 @@ slash command는 도메인 API의 편의 표현이다. 특정 CLI가 이 명령�
 
 - 로컬 서버는 기본 loopback에 바인딩하고 session token과 Origin 검증으로 외부 웹 페이지의 작업 실행을 막는다. 임의 CORS 허용 금지.
 - 외부에서 전달된 명령 문자열을 shell에 그대로 넣지 않는다. executable/args/env/cwd를 구조화하고 실행 allowlist를 둔다.
-- Windows `.cmd` shim·native executable·WSL의 경로와 인수 처리를 별도로 검증한다.
+- Windows 네이티브 실행 파일과 지원하는 npm `.cmd` launcher의 경로·인수 처리를 각각 검증한다.
 - 프로젝트 상대 경로의 `..`, 절대 경로, symlink escape를 검사한다. 아카이브·첨부 자료도 동일하다.
 - Git hooks·MCP server·skill script·provider hooks는 실행 가능 내용이다. 등록 정책 없이 임의 프로젝트 설정을 자동 활성화하지 않는다.
 - clone URL은 Git이 지원하는 안전한 transport 범위로 제한하고 임의 local helper 실행을 차단한다. 인증은 Git의 공식 credential helper를 우선 사용한다.
@@ -1328,59 +1351,42 @@ YAML은 JSON-compatible 값만 허용한다. 중복 key, 사용자 tag, merge ke
 
 manifest 없는 Git 저장소는 기존 프로젝트를 손상시킨 상태로 보지 않고 '가져오기 필요'로 표시한다. 첫 버전은 명시적으로 선택한 Markdown/text 파일을 document 초안 요소로 복사·등록하는 비파괴 import를 제공한다. 원본 파일은 유지하고 source path/commit을 근거로 기록한다. 자동 추출한 인물·규칙·참조는 제안으로만 저장한다. PDF/DOCX/외부 서비스의 고급 import와 완전 자동 사건 추출은 후속 범위다.
 
+[사전 검사](tasks/016d-import-preflight.md)는 선택한 경로별로 파일 지문, 원문과 초안의 제목·앵커·링크 위치, 고정 리비전과 제외 이유를 보여 준다. 미해결 링크와 중복 대상을 임의로 연결하지 않는다. 입력이나 대상이 바뀌면 다시 검사한다. [ADR-025](adr/025-import-preflight.md)에 따라 가져온 리비전의 대응표를 보존한다.
+
 초기 import, baseline 생성, schema migration은 모두 전용 작업 브랜치에서 수행한다. 빈/unborn Git 저장소라면 사용자가 새 프로젝트 생성을 선택한 경우에만 초기 commit을 만들고, 기존 폴더를 프로젝트 파일로 조용히 덮어쓰지 않는다.
 
-## 17. 애플리케이션 소스 저장소 구조 제안
+## 17. 애플리케이션 소스 저장소 구조
 
-다음은 제품의 소스 코드 구조다. 5절의 사용자가 관리하는 프로젝트 파일 구조와 혼동하지 않는다. 제품 소스와 사용자 프로젝트는 서로 다른 저장소가 기본이다.
+CRAFT 소스와 5절의 사용자 프로젝트는 별도 저장소다. 현재 소스의 주요 경계는 다음과 같다.
 
-```text
-workbench-app/
+~~~text
+CRAFT/
 ├─ apps/
-│  ├─ web/                      # React UI
-│  └─ server/                   # Fastify 및 서비스 composition
+│  ├─ web/                 React UI
+│  └─ server/              Fastify, REST·SSE, 내부 MCP 연결
 ├─ packages/
-│  ├─ domain/                   # 버전·참조·상태·scope·문맥 규칙
-│  ├─ schema/
-│  │  ├─ core/v1/
-│  │  └─ extensions/
-│  ├─ migrations/
-│  │  ├─ registry.ts
-│  │  └─ steps/
-│  ├─ project-fs/               # 안전한 파일 로딩·직렬화·변경 세트
-│  ├─ git-workspace/            # repository·branch·worktree·integration
-│  ├─ indexer/                  # SQLite·FTS·재구축
-│  ├─ context/                  # 분야별 조회 및 문맥 manifest
-│  ├─ agent-core/               # 공통 adapter·event·capability
-│  ├─ agent-codex/
-│  ├─ agent-claude/
-│  ├─ mcp-server/
-│  ├─ skills/                   # 앱 기본 스킬
-│  └─ test-support/             # fake agent, 임시 Git 저장소 등
-├─ fixtures/
-│  ├─ valid-minimal/
-│  ├─ narrative/
-│  ├─ game-design/
-│  ├─ invalid-references/
-│  ├─ concurrent-changes/
-│  └─ migrations/
-│     ├─ v1-input/
-│     └─ v2-expected/
-├─ docs/
-│  ├─ PROJECT_SPEC.md
-│  ├─ IMPLEMENTATION_STATUS.md
-│  └─ adr/
-├─ package.json
-└─ <선택한 패키지 관리자의 lockfile>
-```
+│  ├─ domain/              참조·검토·상태와 소설·게임 규칙
+│  ├─ schema/              버전별 스키마와 생성 타입
+│  ├─ state-model/         상태 확장
+│  ├─ project-fs/          파일 로딩·검증·변경 후보
+│  ├─ migrations/          형식 변환과 의미 보존 검증
+│  ├─ git-workspace/       Git 저장소·브랜치·worktree
+│  ├─ workspace-runtime/   등록·잠금과 실행 상태
+│  ├─ tasks/               작업·초안·검토·통합·가져오기
+│  ├─ indexer/             SQLite·FTS·조회 스냅샷
+│  ├─ agent-core/          Codex·Claude·모의 실행기, 도구·계측
+│  └─ skills/              앱 기본 스킬
+├─ fixtures/               파일·마이그레이션 시험 자료
+├─ tests/ui/               브라우저 회귀
+├─ tools/                  로컬 실행·CLI·측정·품질 검사
+└─ docs/                   제품 계약·설계 결정·작업 기록
+~~~
 
-초기부터 물리 패키지를 모두 만들 필요는 없다. 도메인/파일/마이그레이션/Git 경계를 먼저 분리하고 나머지는 기능이 생길 때 추출한다. 의미 없는 빈 패키지와 대규모 추상화보다 작동하는 수직 흐름을 우선한다.
-
-각 기능 완료 때 `IMPLEMENTATION_STATUS.md`에 완료 범위, 실행 방법, 실제 테스트, 미해결 사항, 다음 작업을 기록한다. 이 문서는 개발 인계용이며 사용자 프로젝트의 task와 다른 용도다.
+[개발 시작](START_HERE.md)에서 변경 지점을 찾는다. 구현·시험 결과와 한계는 [작업 기록](tasks/README.md)에 보존하고 [구현 상태](IMPLEMENTATION_STATUS.md)에 요약한다. 사용자 프로젝트의 task는 별도로 관리한다.
 
 ## 18. 단계별 개발 계획
 
-개발 단계는 순서와 완료 기준을 가진다. 시간 추정은 현재 개발 인원·환경을 모르는 상태에서 확정하지 않는다. 각 단계가 통과하기 전 다음 단계로 넘어가 테스트 실패를 쌓지 않는다.
+초기 제품의 설계 순서와 단계별 검증 기준이다. 실제 결과는 [인수 시험표](IMPLEMENTATION_PLAN.md)와 [구현 상태](IMPLEMENTATION_STATUS.md)를 따른다.
 
 ### 단계 0 — 저장소·환경·기술 결정
 
@@ -1567,7 +1573,7 @@ workbench-app/
 
 ### 단계 10 — 선택적 확장
 
-- 의미 검색·reranking, Bun 호환, WSL runner.
+- 의미 검색·reranking, Bun 호환.
 - 원격 UI와 로컬 runner pairing.
 - 다른 저장소의 세계관 패키지 참조.
 - 고급 그래프 뷰, 자동 생성 표, 수치 검산.
@@ -1654,11 +1660,11 @@ workbench-app/
 
 | 항목 | 기본값/처리 |
 |---|---|
-| 제품명 | 가칭 유지, 개발을 막지 않음 |
-| 실제 개발 저장소 경로 | 다음 구현 세션에서 우선 확인. 기존 repo를 임의 변경하지 않음 |
+| 제품명 | CRAFT |
+| 실제 개발 저장소 경로 | 현재 연결된 checkout과 사용자 지정 기준을 확인한다. |
 | Node vs Bun | Node 기본. Bun-only 요구가 생기면 ADR 갱신 |
-| 패키지 관리자·드라이버 버전 | 환경 조사·최소 검증 후 lockfile 고정 |
-| 첫 운영체제 | 현재 사용자 환경인 Windows 우선 검증, core는 이식 가능하게 구현 |
+| 패키지 관리자·드라이버 버전 | [개발 환경](DEVELOPMENT.md)과 lockfile 기준 |
+| 첫 운영체제 | Windows x64 네이티브 검증, core는 이식 가능하게 구현 |
 | 승인·자동 통합 정책 | 초안 자동 저장 가능, 정본 통합은 검토 후 반영이 기본 |
 | 원격 push | 명시 작업으로 분리 |
 | 과거 schema 읽기 범위 | 최근 버전 + migration 지원표. 모든 버전 상시 실행 지원은 보장하지 않음 |
@@ -1666,10 +1672,10 @@ workbench-app/
 | 강한 POV 비밀 격리 | 별도 제한 실행 프로필. 일반 worktree 읽기 권한만으로 보장하지 않음 |
 | 외부 프로젝트 참조 | 초기에는 같은 repo 내 연결만 강한 참조로 지원 |
 | Git 대형 첨부 관리 | assets 기본, 크기 문제 발생 시 LFS 정책 추가 |
-| UI 디자인 | 사용자 초안 검토/수정 반복. 한 열 탐색·분류 현황·대화/문서 분할과 설정(15.5절), 독립 장식 확장은 후순위 |
+| UI 디자인 | 승인된 초안 03 기반. 한 열 탐색·분류 현황·대화/문서 분할과 설정(15.5절), 독립 장식 확장은 후순위 |
 | 초기 UI 언어·게임 범위 | 사용자 확정: 한국어·영어, 기획 규칙 작성과 가정 조회·비교. 실제 게임 실행/실시간 연동 제외 |
 | i18n 구현체 | i18next/react-i18next·ko/en catalog 고정(ADR-012), 테마/폰트/설정은 ADR-013 |
-| 상태 모델 파일 계약 | state_model@1 + 내장 reader pin·유한 AST/효과·한도·legacy adapter(ADR-010), 전체 평가기 8 |
+| 상태 모델 파일 계약 | state_model@1 + 내장 reader pin·유한 AST/효과·한도·legacy adapter(ADR-010), 평가·비교(ADR-018) |
 
 ### 20.1 구현자가 바로 사용할 결정표
 
@@ -1688,7 +1694,7 @@ workbench-app/
 | dirty 원본 포함 여부 | 마지막 commit 기준, UI에 누락 표시 | 현재 변경을 포함하려면 사용자의 포함 선택 필요 |
 | 저장소/개발 위치 미지정 | 현재 세션에 연결된 repo와 지침 확인 | 실제 repo가 없고 임의 생성 위치를 결정할 근거가 없는 경우 |
 
-질문은 해당 결정에 의존하는 작업만 멈춘다. 독립 schema·fixture·fake 테스트는 진행한다. 개발 세션의 목표가 제한되지 않은 경우 단계 0~2는 첫 검증 지점이지 임의 종료 지점이 아니다. 진행 상태를 기록하며 다음 단계로 계속하되 실제 사용자 입력·환경 제약이 있으면 명확히 보고한다.
+사용자가 지정한 범위까지 진행한다. 결정이 필요한 항목은 의존하는 작업만 보류하고 독립적인 스키마·fixture·모의 시험은 계속한다.
 
 사용자가 바꿔야 하는 제품 결정과 구현자가 판단할 수 있는 라이브러리 선택을 구분한다. 중요 원칙의 변경은 ADR과 이 명세를 갱신하고 사용자에게 설명한다.
 
@@ -1736,6 +1742,4 @@ workbench-app/
 9. 모든 앱 UI를 한국어·영어로 사용할 수 있고 언어 전환이 정본·초안을 손상시키지 않는다.
 10. 일반 요소의 시점·조건부 상태를 근거와 함께 조회·비교하며, 가정 결과와 발생 사실을 구분한다.
 
-개발자는 매 단계 실제로 구현·시험한 범위를 명시하고, 미구현 기능을 지원한다고 표현하지 않는다. 이 명세의 예시는 제품 구현물이나 테스트 통과 증거가 아니다.
-
-
+개발자는 실제로 구현하고 시험한 범위를 기록한다. 이 명세의 예시만으로 기능 지원이나 테스트 통과를 판단하지 않는다.

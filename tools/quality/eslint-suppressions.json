@@ -26,13 +26,7 @@
     }
   },
   "apps/server/agents.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
       "count": 1
     }
   },
@@ -246,9 +240,6 @@
     "react-hooks/exhaustive-deps": {
       "count": 1
     },
-    "react-hooks/refs": {
-      "count": 104
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     },
@@ -324,7 +315,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 13
+      "count": 12
     },
     "sonarjs/no-unenclosed-multiline-block": {
       "count": 4
@@ -435,7 +426,7 @@
   },
   "apps/web/src/LibraryPanel.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
+      "count": 5
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -447,7 +438,7 @@
       "count": 1
     },
     "sonarjs/no-unenclosed-multiline-block": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/prefer-read-only-props": {
       "count": 1
@@ -487,7 +478,7 @@
       "count": 1
     },
     "sonarjs/no-unenclosed-multiline-block": {
-      "count": 11
+      "count": 10
     },
     "sonarjs/prefer-read-only-props": {
       "count": 2
@@ -713,7 +704,7 @@
   },
   "apps/web/src/useWorkspace.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 9
+      "count": 8
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -738,26 +729,11 @@
     }
   },
   "apps/web/src/useWorkspaceEvents.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 2
     },
     "no-await-in-loop": {
       "count": 3
-    },
-    "react-hooks/refs": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "sonarjs/no-unenclosed-multiline-block": {
-      "count": 6
     }
   },
   "apps/web/src/workspace-model.test.ts": {
@@ -868,23 +844,14 @@
     }
   },
   "packages/agent-core/src/knowledge.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -1256,7 +1223,7 @@
       "count": 2
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 6
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -1287,7 +1254,7 @@
   },
   "packages/indexer/src/worker.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
+      "count": 14
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 6
@@ -1320,7 +1287,7 @@
       "count": 5
     },
     "sonarjs/no-unenclosed-multiline-block": {
-      "count": 8
+      "count": 6
     }
   },
   "packages/migrations/src/engine.ts": {
@@ -1778,16 +1745,7 @@
     }
   },
   "packages/tasks/src/import.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "sonarjs/unused-import": {
       "count": 1
     }
   },
@@ -1813,7 +1771,7 @@
       "count": 1
     },
     "sonarjs/no-alphabetical-sort": {
-      "count": 3
+      "count": 1
     },
     "sonarjs/no-unenclosed-multiline-block": {
       "count": 7
@@ -1841,16 +1799,16 @@
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
     },
     "sonarjs/no-unenclosed-multiline-block": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/unused-import": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/tasks/src/projects.ts": {

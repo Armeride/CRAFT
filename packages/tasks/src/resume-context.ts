@@ -7,6 +7,10 @@ import { externalOperations } from "./external-records.js";
 import { readResumeNotes } from "./resume-contracts.js";
 import type { ResumeContext, ResumeNotes } from "./resume-contracts.js";
 import type { TaskService } from "./service.js";
+import { decisionHistory } from "./decision-history.js";
+import { handoff } from "./handoff.js";
+import { checkOutputs, outputPrefix, outputRequests } from "./output-checks.js";
+import type { ProjectSnapshot } from "../../domain/src/model.js";
 
 export async function resumeContext(
   tasks: TaskService,
@@ -38,11 +42,16 @@ export async function resumeContext(
     "--end-of-options",
     ref + "^{commit}",
   ]);
-  const changedInputs =
-    currentTarget === task.base.commit
-      ? []
-      : await compareInputs(registration.root, task, currentTarget);
+  let target: Promise<ProjectSnapshot> | undefined;
+  const getTarget = () => target ??= loadCommittedProject(registration.root, currentTarget);
+  const [changedInputs, history] = await Promise.all([
+    currentTarget === task.base.commit ? [] : compareInputs(registration.root, task, getTarget()),
+    decisionHistory(snapshot, task, getTarget),
+  ]);
 
+  const checks = outputRequests(task);
+  const outputReport = checks.length ? checkOutputs(task, snapshot,
+    await loadCommittedProject(run.path, run.headCommit ?? run.basisCommit), await getTarget(), checks) : undefined;
   const results = task.outputs.filter(
     (path) =>
       path.startsWith(prefix + "agent-result-") && snapshot.files.has(path),
@@ -73,9 +82,12 @@ export async function resumeContext(
   }
   return {
     ...notes,
+    handoff: await handoff(snapshot, task, getTarget, new Set(changedInputs.map(row => row.entityId))),
+    decisionHistory: history,
     taskId: task.id,
     goal: task.goal,
-    acceptance: task.acceptance,
+    acceptance: task.acceptance.filter(item => !item.startsWith(outputPrefix)),
+    ...(outputReport ? { outputReport } : {}),
     originalBasis: task.base.commit,
     runBasis: run.basisCommit,
     currentTarget,
@@ -88,7 +100,8 @@ export async function resumeContext(
       .slice(-100),
     skillPins: task.skills,
     ...(previous ? { previous } : {}),
-    external: externalOperations(snapshot, task.id),
+    external: externalOperations(snapshot, task.id).map(({ operation_id, state, job_id }) =>
+      ({ operation_id, state, ...(job_id ? { job_id } : {}) })),
     notesDigest: snapshot.files.get(notesPath)?.digest ?? null,
   };
 }
@@ -96,11 +109,11 @@ export async function resumeContext(
 async function compareInputs(
   root: string,
   task: Task,
-  target: string,
+  target: Promise<ProjectSnapshot>,
 ): Promise<ResumeContext["changedInputs"]> {
   const [original, current] = await Promise.all([
     loadCommittedProject(root, task.base.commit),
-    loadCommittedProject(root, target),
+    target,
   ]);
   const before =
     original.baselines.get(task.base.baseline_id)?.value.selected ?? {};

@@ -1,3 +1,4 @@
+import { selectDisclosures } from "./evidence.js";
 import { createHash } from "node:crypto";
 import type {
   BaselineAnalysis,
@@ -11,6 +12,7 @@ const normalize = (text: string) =>
   text.normalize("NFC").toLocaleLowerCase("en");
 export const restrictedOperations = [
   "story",
+  "context-select",
   "catalog",
   "search",
   "exact",
@@ -108,6 +110,8 @@ export function perspectiveQuery(
     };
   };
   switch (operation) {
+    case "context-select":
+      return selectDisclosures(documents.values(), args, context.worldTick);
     case "story":
       return context;
     case "catalog":

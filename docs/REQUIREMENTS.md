@@ -1,6 +1,6 @@
 # 요구사항 해석과 구현 경계
 
-기준: 2026-11-11, Asia/Seoul. [PROJECT_SPEC.md v1.4](PROJECT_SPEC.md) 전체 0~23절, [REVIEW_NOTES.md](REVIEW_NOTES.md) 전체, [START_HERE.md](START_HERE.md)를 읽고 정리했다. 이 문서는 명세를 대체하지 않는다. 요구사항이 바뀌면 명세와 관련 ADR도 함께 갱신한다.
+[명세 v1.4](PROJECT_SPEC.md)의 기능 요구 26개와 불변 조건을 요약한다. [에이전트 개선 계획](AGENT_ROADMAP.md)은 후속 설계안이며 확정 요구를 바꾸면 명세와 관련 ADR을 함께 갱신한다.
 
 ## 분류 원칙
 
@@ -8,11 +8,11 @@
 - **설계 기준**: 요구를 만족하는 기본 동작·아키텍처. 근거를 남긴 ADR로 조정할 수 있으나 요구를 바꾸는 결정은 사용자와 확인한다.
 - **미결정**: 기술 실험 또는 실제 자료의 의미 판단이 필요한 항목. 기본값이 있으면 적용하고, 없는 업무 의미는 추정하지 않는다.
 
-직접 상태 enum·reader 관점·승인 절차·로컬 우선의 세부 행동·의미 검색 후속 도입은 명세에서 구체화한 설계 기준이다. 세부 선택 전체를 사용자가 직접 지정한 것으로 취급하지 않는다. 이번 사용자는 로컬 우선 앱이라는 제품 방향을 재확인했다.
+직접 상태 enum·reader 관점·승인 절차·로컬 우선의 세부 행동·의미 검색 후속 도입은 명세에서 구체화한 설계 기준이다. 세부 선택 전체를 사용자가 직접 지정한 것으로 취급하지 않는다. 제품은 로컬 우선 앱이다.
 
 ## 기능 요구 추적
 
-아래 단계는 명세 18절의 번호다. 현재 단계 1의 파일·검증·정확 조회, 단계 2의 migration, 단계 3의 Git 프로젝트·작업 격리·보존, 단계 4의 재구축 색인·참조 진단·검색과 상태 계약 기반을 구현했다. 단계 5는 UI 초안 03 승인 후 작업 005의 수동 작성·검토·승인 통합·자동 저장/충돌·관리/SSE를 완료했고 단계 6의 실행기/내부 MCP·UI 제어와 사용자 opt-in 후 두 공급자 실제 모델 시험도 완료했다. 단계 7에서 작업 기록 기반 재개·스킬·관리 MCP를 검증했고, 단계 8에서 상태 평가·개체와 장면 경계·관점별 도메인 조회를 구현했다. 각 요구의 구현 범위는 [구현 상태](IMPLEMENTATION_STATUS.md)에서 확인한다.
+주 단계는 초기 제품 개발 단계다. [인수 기준](IMPLEMENTATION_PLAN.md)과 [구현 상태](IMPLEMENTATION_STATUS.md)에서 실제 근거를 확인한다.
 
 | ID | 구분 | 구현할 행동 | 주 단계 |
 |---|---|---|---|
@@ -43,7 +43,7 @@
 | FR-025 | 확정 | 요소별 대화/문서 분할·좌우 전환·직접 편집/실시간 확인 | 5~7, 9 |
 | FR-026 | 확정 | 교체형 그래프 엔진·설정 선택·관계 중심 군집·zoom/pan 캔버스 | 5, 9 |
 
-2026-11-11 사용자가 초기 UI 언어를 한국어·영어로, 게임 범위를 기획 규칙 작성과 가정 입력에 따른 상태 조회·비교로 확정했다. FR-021은 진단 기반과 첫 ko/en UI/언어 전환까지, FR-022는 versioned 파일·참조·입력 digest/색인까지 구현했다. 전체 UI/평가·비교 완료는 아니다. 문서의 v1.2는 제품 디스크 schema v2 출시가 아니다.
+FR-021은 한국어·영어 UI와 접근성, FR-022는 기획 규칙의 상태 조회·가정별 비교를 포함한다. 실제 게임 실행과 실시간 연동은 제외한다.
 
 ## 반드시 유지할 불변 조건
 
@@ -72,7 +72,7 @@
 - 이식성: 정본에는 상대 경로, 비밀 없는 manifest를 쓴다. 토큰·홈 경로·절대 worktree 경로는 앱 로컬에 둔다.
 - 실패 안전성: 취소·쓰기 실패·migration 실패는 원본과 미보존 결과를 지우지 않는다. unknown 외부 호출을 자동 반복하지 않는다.
 - 제품 범위: 단일 사용자 로컬 서버/브라우저, 원격 Git 지원. 다중 사용자 SaaS는 후속이다. TypeScript + Node 기본, Bun 연결부 후속 검증.
-- 성능은 잠정 목표다: 1,000요소/10,000리비전, exact p95 200ms, 증분 점검 1초, 전체 재구축 30초. 모델/네트워크 제외. 단계 9에서 실측한다.
+- 성능은 잠정 목표다: 1,000요소/10,000리비전, exact p95 200ms, 증분 점검 1초, 전체 재구축 30초. 모델/네트워크 제외. [단계 9 실측](tasks/009-release-acceptance.md#성능-재현)과 [작업 013](tasks/013-agent-snapshot-reuse.md)에서 미달 항목을 확인한다.
 - loopback·Origin/session 검증·안전한 clone transport·구조화 spawn을 적용한다. hooks/MCP/프로젝트 스크립트는 clone만으로 자동 실행하지 않는다.
 - path traversal/symlink 탈출, OS 파일 잠금·lease, 예상 digest, 다중 파일 journal을 검증한다. worktree는 OS 보안 sandbox가 아니다.
 
@@ -97,42 +97,23 @@
 | 동적 상태 | 모든 상태 보유 요소에 초기 상태·trigger/조건/효과·발생/가정·actor·시점/근거를 구분. missing은 unknown, 모호성·중복/연쇄는 명시 정책. scope/문서 status와 혼합 금지. R-26 |
 | 실행기·스킬·MCP | provider capability별 지원 표시. 공통 domain service 사용. 버전/digest 고정 스킬, run overlay, 시크릿 분리. 직접 shell/API 부작용 전체를 관리 MCP와 같은 수준으로 보장하지 않는다. |
 
-R-01~R-24는 기존 검토 식별자, R-25/26은 추가 사용자 요구의 설계 반영 식별자이며 제품 테스트 통과를 뜻하지 않는다. R-22는 범위가 제한되지 않은 세션의 지속 원칙이다. 현재는 사용자의 명시 요청에 따라 각 단계 완료 후 멈춘다. 사용자의 단계 4/5 요청과 UI 초안 승인 후 잔여 기능 구현 확정에 따라 단계 5와 6을 완료했고, 작업 007에서 보존 자료를 사용한 실행기 전환과 외부 요청 추적을 확인했다. 새 UI 요구는 별도 작업으로 관리한다.
+R-01~26은 [설계 검토 기록](REVIEW_NOTES.md)의 식별자다. 인수 시험은 AT 번호를 사용한다.
 
-## 결정한 기술 사항과 남은 판단
+## 구현 결정과 남은 판단
 
-| 항목 | 현재 결정/기본값 | 후속 판단 시점 |
+| 영역 | 채택한 기준 | 남은 판단 |
 |---|---|---|
-| 개발 위치 | 현재 `D:/git/CRAFT`, 앱 소스용 로컬 Git | 확정, 사용자 프로젝트는 별도 repo |
-| 런타임·패키지 관리자 | 설치된 지원 LTS Node 24.21.0 / npm 11.19.0, exact lock | 업그레이드 시 환경 probe 재실행 |
-| 검증기·YAML | Ajv2020 / yaml AST 기반 안전 정책 | 단계 1: 전체 schema·금지 문법·제한 구현 |
-| SQLite | better-sqlite3 13.0.3, FTS5 사용 가능 확인 | 단계 4: worker·한국어 실원고·증분/복원 검증 완료, 대규모 성능은 9 |
-| writer | node:fs 임시 파일+sync+close+rename, OS lease·expected hash·forward journal 복구 | 단계 3에서 프로세스 사망/부분 쓰기·외부 충돌 검증, 단계 9에서 전원/디스크·전체 장애 확대 |
-| Git 작업 | task/run별 worktree·초기 checkpoint·선택 snapshot, 로컬/remote-tracking 보존 구분 | 단계 3 완료. UI 검토·통합은 단계 5/9, 실제 provider 재개는 단계 7 |
-| UI·서버 | React/Vite + Fastify, SSE/HTTP, 기능 중심 UI | 단계 5 초안에서 React 19.3.1/Vite 8.3.8/Fastify 5.12.8와 Playwright/axe를 고정(ADR-012), SSE/수동 전체 흐름 완료(ADR-015), 실제 AI는 단계 6 |
-| UI 언어 | 확정: 초기 ko/en, 모든 앱 문구와 접근성·오류·형식화, locale 전환 시 초안/정본 유지 | i18next 27.1.1/react-i18next 18.0.1·ko/en catalog 고정(ADR-012), 현재 웹 화면 인수 완료, 단계 6~8 새 화면에도 같은 gate 적용 |
-| 동적 상태 | 확정: 일반 요소의 시간·조건·trigger 상태와 가정 비교. 설계: 공통 의미 모델·3값 조건·근거·비정본 평가 | 단계 4에서 state_model@1/AST/효과/한도·내장 reader pin·legacy adapter 고정(ADR-010). 전체 평가기 8 |
-| CLI | 두 실행기 설치·버전만 확인, 인증 unknown | 단계 6: protocol/capability·취소·실제 smoke, 필요 시 Claude SDK |
-| 타입 생성 | JSON Schema → json-schema-to-typescript 16.0.0, drift 검사 | 단계 1에서 선택·검증 완료 |
-| schema 지원 범위 | 제품 core/narrative/game_design v1 + state_model@1, 별도 fixture registry의 core 1/2와 migration | 단계 2 지원표·결정/의미 검증 완료, 실제 제품 v2 미출시 |
-| 이름·대형 자산 | CRAFT 가칭, assets 기본 | 변경 필요 시 이름/LFS 정책 결정 |
-| 후속 범위 | 의미 검색·Bun·WSL·원격 runner·교차 repo 강한 참조 | 핵심 인수 기준 뒤 사용자 필요/실측에 따라 |
+| 실행 환경 | [Windows x64·Node·npm](DEVELOPMENT.md), Git 작업 공간과 사용자 프로젝트 분리 | 런타임 변경 시 native 모듈과 파일 잠금 재검증 |
+| 파일·검증 | JSON Schema·Ajv, YAML AST, 불변 리비전과 별도 변환기 | 새 필드의 업무 의미와 버전 호환 경로 |
+| 검색·상태 | [worker SQLite](adr/011-worker-index-and-generations.md), [상태 계약](adr/010-versioned-state-model.md), [시점·관점 평가](adr/018-state-evaluation-and-scoped-perspective.md) | 색인 성능과 근거 순위 개선. 미기록 값은 unknown으로 유지 |
+| 실행기 | [내부 MCP와 작업 격리](adr/016-isolated-agent-runners-and-internal-mcp.md), [보존 자료 기반 재개](adr/017-portable-continuation-and-managed-tools.md) | 실행기별 기능은 설치 환경에서 확인. 실제 호출은 사용자 동의 범위에서 진행 |
+| 검토 | [실제 diff 승인과 통합](adr/015-manual-review-integration-and-events.md) | 여러 대안의 채택, 불명확한 적용 의존과 인용은 사용자가 판단 |
 
-실제 의존/인용 의미, 초기 상태·시점·canon 여부, 서로 다른 변경안 채택, migration 새 필드의 의미, dirty 포함 선택은 원자료가 불명확할 때만 사용자 판단이 필요하다. 현재 환경·계획을 막는 질문은 없다. 자동 승인·자동 통합·원격 push 확대는 기본값으로 부여하지 않는다.
+### 화면과 그래프
 
-상태 모델의 namespace·조건/효과 AST·연쇄 한도·기존 narrative 초기값 단일 출처 매핑은 [ADR-010](adr/010-versioned-state-model.md)과 fixture로 결정했다. 색인 게시/격리·전체 그래프 재분석과 요청 시 refresh는 [ADR-011](adr/011-worker-index-and-generations.md)을 따른다. 실제 평가·관점/상태 충돌 검증은 [ADR-018](adr/018-state-evaluation-and-scoped-perspective.md), i18n 구현체/초기 리소스는 [ADR-012](adr/012-web-draft-and-local-session.md)로 결정했다. UI의 시각 방향·탐색/편집 흐름은 사용자 초안 검토를 기다린다. 자연어 조건의 업무 의미·입력 초기값이 없으면 임의 확정하지 않는다. [ADR-009](adr/009-ui-locales-and-state-planning.md)를 따른다.
+FR-023~025는 시스템 테마·언어별 글꼴·통합 탐색·대시보드·패널 조절·요소별 대화와 문서의 좌우 전환을 포함한다. [화면 구성](adr/013-workspace-navigation-and-preferences.md)과 [사용 안내](UI_PREVIEW.md)를 따른다. UI 설정이 프로젝트 원문이나 승인 근거를 변경해서는 안 된다.
 
-## UI 피드백의 분류와 우선순위
-
-FR-023~025는 사용자 확정 요구다. 기본 시스템 테마·분류 가능한 설정·한 열 탐색과 대시보드·크기/패널 제어·요소별 대화/문서 분할을 초안 02에 반영했다. 좌우 순서는 선택 가능하다는 후속 답변을 반영했다. 요구는 FR 25개/AT 66개이며 전체 인수 완료는 아니다.
-
-설계 기준: 라이트를 기본 밝은 모드로 해석하고 초기 선호는 시스템, 로컬 Noto Sans KR/Inter와 14px UI/16px 본문, typed registry·로컬 선호 저장, 정확한 Reference 기반 bounded graph, 독립 working/메모 보관이다. 실제 AI 실행은 6이며 미연결 상태를 표시한다. 설치 폰트 인식은 browser API의 명시 동작/허용에 한정하고 직접 이름 입력으로 대체한다.
-
-후순위/미결정: 추가 설정 항목, 더 정교한 graph layout/위치 저장·내보내기, 실제 OS/브라우저 글꼴 인식 확대, 고급 에디터·AI 자동 수정의 검토 UX. 핵심 데이터 의미나 기존 불변 조건을 바꾸지 않는 범위에서 피드백에 따라 확장한다. [ADR-013](adr/013-workspace-navigation-and-preferences.md)을 따른다.
-
-## 그래프 추가 요구의 분류
-
-2026-11-13 확정: 외부 오픈소스 우선 검토, 엔진 확장/사용자 선택, 연결 중심·주변 확산/군집·확대 이동. 현재 FR 26개/AT 68개다. 설계 선택은 내장 두 엔진과 공통 모델/renderer 분리, 표시 범위의 고유 이웃 수·유한 force/modularity 휴리스틱·SVG/HTML viewport다. 외부 최종 채택/실측·고급 배치/위치 저장 등은 미결정/후순위다. [검토](GRAPH_ENGINES.md), [ADR-014](adr/014-pluggable-relationship-graph.md)를 따른다. 기존 UI 피드백의 후순위 중 이번 요청 범위만 앞당긴다.
+FR-026은 교체 가능한 그래프 엔진, 관계 중심 배치·군집과 확대·이동을 요구한다. 내장 엔진 두 가지를 제공한다. 외부 엔진 도입·고급 배치·위치 저장은 [후보 검토](GRAPH_ENGINES.md)와 [ADR-014](adr/014-pluggable-relationship-graph.md)를 참고해 별도로 결정한다.
 
 ## 초기 범위에서 제외
 

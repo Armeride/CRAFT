@@ -14,11 +14,13 @@ import { parseProject } from '../../project-fs/src/project.js';
 import { stateOptions, stateEvaluation, stateComparison } from '../../project-fs/src/state-query.js';
 import { readPerspective, readStoryQuery, storyContext, storySequences } from '../../domain/src/story.js';
 import { gameContext } from '../../domain/src/game.js';
+import { selectEvidence } from './evidence.js';
+import { normalize, rankTextRows } from './search-ranking.js';
 import { perspectiveQuery, restrictedOperations } from './perspective.js';
 import { stateInputManifest } from '../../project-fs/src/state-input.js';
 import type { JsonValue } from '../../schema/src/generated.js';
 import { stateRecords } from '../../state-model/src/model.js';
-import { INDEX_FORMAT } from './types.js';
+import { INDEX_FORMAT, isRevisionPair } from './types.js';
 import { sourceFingerprint } from './fingerprint.js';
 import type { CapturedSource, IndexFailure, IndexManifest, WorkerReply, WorkerRequest } from './types.js';
 
@@ -26,7 +28,6 @@ const configuration = workerData as { path: string; scopeKey: string; projectId:
 let db: Database.Database | undefined;
 let current: { manifest: IndexManifest; snapshot: ProjectSnapshot; analyses: Map<string, BaselineAnalysis> } | undefined;
 let pending: { token: string; parent: string | null; manifest: IndexManifest; snapshot: ProjectSnapshot; analyses: Map<string, BaselineAnalysis> } | undefined;
-const normalize = (value: string) => value.normalize('NFC').toLowerCase();
 const searchableFile = (path: string) => path === 'README.md' || /^tasks\/[^/]+\/(?:brief\.md|working\/.+\.(?:md|txt))$/.test(path);
 const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
 function snippet(text: string, search: string): string {
@@ -37,6 +38,10 @@ function snippet(text: string, search: string): string {
   return Array.from(text.slice(start, rawOffset + 400)).slice(0, 200).join('');
 }
 function corrupt(): never { throw new Error('INDEX_CORRUPT'); }
+function searchKey(row: unknown) {
+  if (!row || typeof row !== 'object' || !('key' in row) || typeof row.key !== 'string') corrupt();
+  return { key: row.key };
+}
 function connect(): Database.Database {
   if (db) return db;
   const value = new Database(configuration.path, { timeout: 5000 });
@@ -176,6 +181,21 @@ function publish(payload: { token: string; failBeforeCommit?: boolean }) {
   return manifest;
 }
 
+function exactMany(snapshot: ProjectSnapshot, targets: unknown, item: (entity: string, revision: string) => unknown) {
+  if (!Array.isArray(targets) || targets.length < 1 || targets.length > 32 || !targets.every(isRevisionPair)) {
+    throw new Error('QUERY_ARGUMENT_INVALID');
+  }
+  let bytes = 0;
+  return targets.map(({ entityId, revisionId }) => {
+    if (!snapshot.entities.get(entityId)?.revisions.has(revisionId)) return { entityId, revisionId, code: 'REVISION_NOT_FOUND' };
+    const data = item(entityId, revisionId);
+    const size = Buffer.byteLength(JSON.stringify(data));
+    if (bytes + size > 2 * 1024 * 1024) return { entityId, revisionId, code: 'SOURCE_SIZE_LIMIT' };
+    bytes += size;
+    return { entityId, revisionId, data };
+  });
+}
+
 function query(payload: { operation: string; args: Record<string, unknown>; baselineId?: string; scope?: Parameters<typeof resolveScope>[2]; perspective?: unknown }): unknown {
   return connect().transaction(() => queryInsideTransaction(payload)).deferred();
 }
@@ -191,7 +211,7 @@ function queryInsideTransaction(payload: { operation: string; args: Record<strin
     const data = perspectiveQuery(snapshot, baselineId, resolveScope(snapshot, baselineId, perspective.scope), analysis, perspective, payload.operation, args);
     return { data, baselineId, baselineFingerprint: snapshot.files.get(baseline.path)!.digest, manifest: active.manifest };
   }
-  if (payload.scope && !['selected', 'search', 'reverse', 'state', 'state-input', 'state-options', 'state-evaluate', 'state-compare', 'story-options', 'story', 'game'].includes(payload.operation)) throw new Error('QUERY_ARGUMENT_INVALID');
+  if (payload.scope && !['selected', 'search', 'reverse', 'state', 'state-input', 'state-options', 'state-evaluate', 'state-compare', 'story-options', 'story', 'game', 'context-select'].includes(payload.operation)) throw new Error('QUERY_ARGUMENT_INVALID');
   const string = (name: string) => { const value = args[name]; if (typeof value !== 'string' || !value || value.length > 256) throw new Error('QUERY_ARGUMENT_INVALID'); return value; };
   const item = (entity: string, revision: string) => {
     const record = exactRevision(snapshot, entity, revision);
@@ -199,37 +219,65 @@ function queryInsideTransaction(payload: { operation: string; args: Record<strin
   };
   let data: unknown;
   switch (payload.operation) {
+    case 'context-select': data = selectEvidence(snapshot, analysis, resolveScope(snapshot, baselineId, payload.scope), args); break;
+    // Only the verified snapshot and envelope are needed. Do not build a catalog or transfer bodies.
+    case 'context-coverage':
+    case 'context-read':
+    case 'context-brief': data = null; break;
     case 'catalog': data = { project: snapshot.project, edges: graphEdges(snapshot), baselines: [...snapshot.baselines.values()].map(value => value.value), entities: [...snapshot.entities.values()].map(entity => ({ entityId: entity.value.id, kind: entity.value.kind, selectedRevision: baseline.value.selected[entity.value.id] ?? null, revisions: [...entity.revisions.values()].map(record => ({ revisionId: record.meta.revision_id, title: record.meta.title, status: record.meta.status, tags: record.meta.tags ?? [], scope: record.meta.scope, parents: record.meta.parents, references: record.references.length, createdAt: record.meta.created_at })) })) }; break;
     case 'exact': data = item(string('entityId'), string('revisionId')); break;
+    case 'exact-many': data = exactMany(snapshot, args['targets'], item); break;
     case 'selected': { const entity = string('entityId'), revision = baseline.value.selected[entity]; if (!revision) throw new Error('ENTITY_NOT_SELECTED'); const scope = resolveScope(snapshot, baselineId, payload.scope); const record = exactRevision(snapshot, entity, revision); if (!applies(record.meta.scope, scope)) throw new ValidationFailure([issue('SCOPE_MISMATCH', record.path)]); data = item(entity, revision); break; }
     case 'search': {
       const text = normalize(string('text')), mode = args['mode'] ?? 'auto', limit = args['limit'] ?? 50, scope = resolveScope(snapshot, baselineId, payload.scope);
-      if (!['auto', 'exact', 'text'].includes(mode as string) || typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error('QUERY_ARGUMENT_INVALID');
+      const kind = args['kind'] === undefined ? undefined : string('kind');
+      const tag = args['tag'] === undefined ? undefined : string('tag');
+      if (typeof mode !== 'string' || !['auto', 'exact', 'text'].includes(mode) || typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error('QUERY_ARGUMENT_INVALID');
       for (const key of ['includeHistory', 'includeFiles']) if (args[key] !== undefined && typeof args[key] !== 'boolean') throw new Error('QUERY_ARGUMENT_INVALID');
-      const exactRows = mode === 'text' ? [] : connect().prepare('SELECT key FROM names WHERE normalized=? ORDER BY key').all(text) as { key: string }[];
+      const exactRows = mode === 'text' ? [] : connect().prepare('SELECT key FROM names WHERE normalized=? ORDER BY key').all(text).map(searchKey);
       let textRows: { key: string }[] = [];
       if (mode !== 'exact' && (mode === 'text' || Array.from(text).length >= 3)) {
-        textRows = Array.from(text).length >= 3 ? connect().prepare('SELECT revision_key AS key FROM document_fts WHERE document_fts MATCH ? ORDER BY rank, revision_key').all('"' + text.replaceAll('"', '""') + '"') as { key: string }[] : connect().prepare('SELECT revision_key AS key FROM document_fts WHERE instr(text, ?) > 0 ORDER BY revision_key').all(text) as { key: string }[];
+        const rows = Array.from(text).length >= 3
+          ? connect().prepare('SELECT revision_key AS key FROM document_fts WHERE document_fts MATCH ? ORDER BY rank, revision_key').all('"' + text.replaceAll('"', '""') + '"')
+          : connect().prepare('SELECT revision_key AS key FROM document_fts WHERE instr(text, ?) > 0 ORDER BY revision_key').all(text);
+        textRows = rows.map(searchKey);
       }
       const seen = new Set<string>(), hits: unknown[] = [];
-      for (const [rows, match] of [[exactRows, 'exact'], [textRows, 'text']] as const) for (const row of rows) {
-        if (seen.has(row.key)) continue; seen.add(row.key);
-        if (row.key.startsWith('file:')) {
-          if (!args['includeFiles'] || args['kind'] !== undefined || args['tag'] !== undefined) continue;
-          const path = row.key.slice(5), file = snapshot.files.get(path);
-          if (file?.text === undefined || !searchableFile(path) || !(match === 'exact' ? normalize(path) === text : normalize(path + '\n' + file.text).includes(text))) corrupt();
-          hits.push({ type: 'file', path, sourceDigest: file.digest, match, snippet: snippet(file.text, text) });
-          if (hits.length >= limit) break; continue;
-        }
-        const record = allRecords.get(row.key); if (!record) corrupt();
-        if ((!args['includeHistory'] && baseline.value.selected[record.meta.entity_id] !== record.meta.revision_id) || !applies(record.meta.scope, scope)) continue;
-        if (args['kind'] !== undefined && args['kind'] !== snapshot.entities.get(record.meta.entity_id)!.value.kind) continue;
-        if (args['tag'] !== undefined && !record.meta.tags?.includes(args['tag'] as string)) continue;
-        // SQL never supplies authoritative content. Return only validated captured source bytes.
-        if (match === 'exact' && ![record.meta.entity_id, record.meta.revision_id, record.meta.title, ...(record.meta.aliases ?? [])].some(name => normalize(name) === text)) corrupt();
-        if (match === 'text' && !normalize([record.meta.title, ...(record.meta.aliases ?? []), record.body].join('\n')).includes(text)) corrupt();
-        hits.push({ type: 'revision', entityId: record.meta.entity_id, revisionId: record.meta.revision_id, kind: snapshot.entities.get(record.meta.entity_id)!.value.kind, title: record.meta.title, status: record.meta.status, scope: record.meta.scope, tags: record.meta.tags ?? [], selected: baseline.value.selected[record.meta.entity_id] === record.meta.revision_id, writable: record.writable, sourcePath: record.path, sourceDigest: snapshot.files.get(record.path)!.digest, bodyDigest: snapshot.files.get(record.bodyPath)!.digest, match, snippet: snippet(record.body, text) });
+      const visible = (key: string) => {
+        if (key.startsWith('file:')) return undefined;
+        const record = allRecords.get(key);
+        if (!record) corrupt();
+        if ((!args['includeHistory'] && baseline.value.selected[record.meta.entity_id] !== record.meta.revision_id) || !applies(record.meta.scope, scope)) return undefined;
+        if (kind !== undefined && kind !== snapshot.entities.get(record.meta.entity_id)?.value.kind) return undefined;
+        if (tag !== undefined && !record.meta.tags?.includes(tag)) return undefined;
+        return record;
+      };
+      for (const [rows, match] of [[exactRows, 'exact'], [textRows, 'text']] as const) {
         if (hits.length >= limit) break;
+        const ordered = match === 'text' ? rankTextRows(rows, text, visible) : rows;
+        for (const row of ordered) {
+          if (hits.length >= limit) break;
+          if (seen.has(row.key)) continue;
+          seen.add(row.key);
+          if (row.key.startsWith('file:')) {
+            if (!args['includeFiles'] || kind !== undefined || tag !== undefined) continue;
+            const path = row.key.slice(5), file = snapshot.files.get(path);
+            if (file?.text === undefined || !searchableFile(path) || !(match === 'exact' ? normalize(path) === text : normalize(path + '\n' + file.text).includes(text))) corrupt();
+            hits.push({ type: 'file', path, sourceDigest: file.digest, match, snippet: snippet(file.text, text) });
+            continue;
+          }
+          const record = visible(row.key);
+          if (!record) continue;
+          // SQL never supplies authoritative content. Return only validated captured source bytes.
+          const { entity_id: entityId, revision_id: revisionId, title, aliases = [], status, tags = [] } = record.meta;
+          const entity = snapshot.entities.get(entityId), meta = snapshot.files.get(record.path), body = snapshot.files.get(record.bodyPath);
+          if (!entity || !meta || !body) corrupt();
+          if (match === 'exact' && ![entityId, revisionId, title, ...aliases].some(name => normalize(name) === text)) corrupt();
+          if (match === 'text' && !normalize([title, ...aliases, record.body].join('\n')).includes(text)) corrupt();
+          hits.push({ type: 'revision', entityId, revisionId, kind: entity.value.kind, title, status, scope: record.meta.scope, tags,
+            selected: baseline.value.selected[entityId] === revisionId, writable: record.writable, sourcePath: record.path,
+            sourceDigest: meta.digest, bodyDigest: body.digest, match, snippet: snippet(record.body, text) });
+        }
       }
       data = { hits: hits.slice(0, limit), strategy: mode === 'exact' || Array.from(text).length < 3 && mode === 'auto' ? 'nfc_exact' : Array.from(text).length < 3 ? 'bounded_substring' : 'fts5_trigram', scope }; break;
     }

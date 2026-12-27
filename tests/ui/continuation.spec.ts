@@ -1,5 +1,53 @@
 import { test, expect } from "@playwright/test";
 
+test("pins a follow-up passage and only closes it by user action", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "작업 초안", exact: true }).click();
+  const goal = "인계 " + String(Date.now());
+  await page.getByRole("textbox", { name: "작업 목표", exact: true }).fill(goal);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("새 수동 작업").click();
+  await expect(page.getByRole("heading", { name: goal, exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.locator(".legacy-editor summary").filter({ hasText: /^AI 실행$/ }).click();
+  await page.locator("summary").filter({ hasText: /^이어갈 작업$/ }).click();
+  const panel = page.locator("details.output-checks").filter({ hasText: "작업 인계와 후속 요청" });
+  await panel.locator("summary").click();
+  await button("후속 요청 추가").click();
+  await panel.getByRole("textbox", { name: "후속 요청 내용" }).fill("도입부의 첫 문장을 다시 확인");
+  await expect(button("후속 요청 저장")).toBeDisabled();
+  await button("원문 구간 보기").click();
+  await expect(panel.locator("pre")).toBeVisible();
+  const excerpt = await panel.locator("pre").innerText();
+  await button("후속 요청 저장").click();
+  await expect(panel).toContainText("미결 1건");
+  await expect(panel.locator("pre")).toHaveCount(0);
+  await panel.getByRole("button", { name: /^원문 구간 보기 ·/ }).click();
+  await expect(panel.locator("pre")).toHaveText(excerpt);
+  await button("처리 완료로 표시").click();
+  await expect(panel).toContainText("미결 0건");
+  await button("다시 열기").click();
+  await expect(panel).toContainText("미결 1건");
+  await expect(panel).toContainText("도입부의 첫 문장을 다시 확인");
+});
+
+test("checks a named output only when requested", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "작업 초안", exact: true }).click();
+  await page.getByRole("textbox", { name: "작업 목표", exact: true }).fill("산출물 누락 확인");
+  await page.locator("summary").filter({ hasText: "산출물 검사 설정" }).click();
+  await page.getByRole("button", { name: "산출물 추가" }).click();
+  const create = page.getByRole("button", { name: "새 수동 작업", exact: true });
+  await expect(create).toBeDisabled();
+  await page.getByRole("textbox", { name: "요청한 제안 제목" }).fill("항구 설정집");
+  await create.click();
+  await page.locator(".legacy-editor summary").filter({ hasText: /^AI 실행$/ }).click();
+  const report = page.getByRole("region", { name: "산출물 검사" });
+  await expect(report).toContainText("항구 설정집");
+  await expect(report).toContainText("제안 누락");
+  await expect(report).toContainText("미해결 1건");
+});
+
 test("shows one AI panel when switching between saved drafts", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "작업 초안", exact: true }).click();

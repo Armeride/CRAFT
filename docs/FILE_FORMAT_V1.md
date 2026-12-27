@@ -1,12 +1,8 @@
-# v1 파일 계약과 단계 1 API
+# v1 파일 계약과 검증 API
 
-단계 1 구현 당시 기준은 PROJECT_SPEC.md v1.1이다. [schema.json](../packages/schema/core/v1/schema.json)이 디스크 계약 원본이고 [generated.ts](../packages/schema/src/generated.ts)는 자동 생성 타입이다. 이 문서는 단계 1의 구현 선택과 보장 범위를 기록한다.
+[schema.json](../packages/schema/core/v1/schema.json)이 디스크 계약의 원본이고 [generated.ts](../packages/schema/src/generated.ts)는 자동 생성 타입이다. 공개 core·narrative·game_design v1을 유지한다. 일반 상태와 조건 평가는 별도 [state_model@1](STATE_MODEL_V1.md)과 내장 reader pin을 사용한다. UI 언어와 Project.language는 독립적이다.
 
-2026-11-11의 목표 명세 v1.2는 UI i18n과 일반 요소의 조건부 상태 요구를 추가했다. 이 문서의 공개 v1 계약은 유지한다. 현재 v1이 일반 초기 상태·조건/trigger/효과·actor 가정 평가를 모두 표현한다고 해석하지 않는다. 단계 4에서 별도 [state_model@1 계약/지원표](STATE_MODEL_V1.md)와 내장 reader pin·기존 narrative 초기 상태의 단일 출처 adapter를 추가했다. 공개 v1을 수정하지 않으며 전체 평가기는 단계 8이다. [ADR-010](adr/010-versioned-state-model.md)을 따른다. UI locale은 Project.language와 독립이고 정본에 UI 번역 문자열을 저장하지 않는다.
-
-단계 2에서 별도 [migration 엔진과 fixture registry](MIGRATIONS.md)를 추가했다. 아래 제품 v1 계약과 일반 변경 API는 유지하며 실제 core v2는 출시하지 않는다. fixture의 변환·attestation을 일반 디스크 쓰기/통합 지원과 구분한다.
-
-아래 표의 디스크 적용 미구현 표시는 단계 1 당시 기록이다. 현재 일반 writer/작업 복구는 [WORKSPACES.md](WORKSPACES.md), 재구축 SQLite/조회는 [INDEXING.md](INDEXING.md), 상태 확장 지원은 [STATE_MODEL_V1.md](STATE_MODEL_V1.md)를 따른다.
+아래 표는 파일을 읽고 변경 후보를 검증하는 범위다. 실제 저장과 복구는 [작업 공간](WORKSPACES.md), 형식별 변환 지원은 [마이그레이션](MIGRATIONS.md)을 따른다. core v2 변환은 시험용 registry에만 있다.
 
 ## 스키마·지원 범위
 
@@ -14,13 +10,13 @@
 
 Project.schema_version은 1이다. 미래 버전은 discriminator를 먼저 검사해 SCHEMA_UNSUPPORTED로 차단한다. task.base.schema_versions 같은 역사 정보는 그대로 보존한다. 공개 v1을 같은 번호로 재정의하지 않는다. schema:types는 타입 생성이지 migration이 아니다.
 
-| 범위 | 읽기 | 메모리 후보 검증 | 디스크 적용/migration |
-|---|---|---|---|
-| core 1, 내장 narrative/game_design 1 | 가능 | 가능 | 미구현 |
-| 잠긴 선언적 custom schema | 구조·명시 ref 경로 해석 | 지원하는 요소에 가능 | 미구현 |
-| 미지원 required 확장 | core 제한 읽기·원문 보존 | 프로젝트 전체 차단 | 미구현 |
-| 미지원 optional 확장 | core 제한 읽기·원문 보존 | 영향 요소 차단 | 미구현 |
-| 미래 core | 호환 오류 | 차단 | 미구현 |
+| 범위 | 읽기 | 메모리 후보 검증 |
+|---|---|---|
+| core 1, 내장 narrative/game_design 1 | 가능 | 가능 |
+| 잠긴 선언적 custom schema | 구조·명시 ref 경로 해석 | 지원하는 요소에 가능 |
+| 미지원 required 확장 | core 제한 읽기·원문 보존 | 프로젝트 전체 차단 |
+| 미지원 optional 확장 | core 제한 읽기·원문 보존 | 영향 요소 차단 |
+| 미래 core | 호환 오류 | 차단 |
 
 내장 확장 ID는 urn:craft:schema:extension:narrative:1 및 urn:craft:schema:extension:game_design:1이다. bundle digest는 `{schema, reference_paths, kind_schemas}`의 canonical JSON SHA-256이다. custom schema는 정확한 파일 바이트 SHA-256에 고정한다. lock과 manifest의 버전·선언을 대조한다.
 
@@ -32,7 +28,7 @@ required 생략은 true다. 필수 plugin이 없으면 제한 읽기다. custom 
 
 task/checkpoint/proposal 경로는 project root 기준, revision.body_path는 revision 디렉터리 기준의 .md, skill.entrypoint는 해당 skill 디렉터리 기준이다. checkpoint.input_manifest_path는 같은 task의 checkpoints 안에 있고 이름 접미사에 의존하지 않는다. latest_checkpoint는 실제 Checkpoint ID여야 한다.
 
-core의 additionalProperties는 false다. 알려진 kind에는 해당 확장과 필수 필드를 요구한다. 인물은 profile과 tick가 있는 initial_state, 사건은 canon/plan과 완전 Reference를 가진다. 미설정 시간의 draft 사건을 보존할 수 있지만 상태 재생·불완전 timeline 계산은 단계 8 기능이며 자동 확정하지 않는다.
+core의 additionalProperties는 false다. 알려진 kind에는 해당 확장과 필수 필드를 요구한다. 인물은 profile과 tick가 있는 initial_state, 사건은 canon/plan과 완전 Reference를 가진다. 미설정 시간의 draft 사건을 보존할 수 있지만 시점이 불명확한 사건을 자동 확정하지 않는다.
 
 게임 Quantity는 value/unit/value_type 및 선택 minimum/maximum으로 표현하고 명시 타입·범위를 검증한다. 명세 예시의 invulnerability_seconds/stamina_cost도 단위를 이름에 고정한 호환 필드로 지원한다. game.observation의 build/시각/조건/측정/rule/evidence는 기획과 별개다.
 
@@ -50,7 +46,7 @@ serializeYaml(value, original)은 무변경이면 주석·개행을 포함한 �
 
 [reference-paths.json](../packages/schema/core/v1/reference-paths.json)의 선언 경로만 추출한다. core/확장/sequence는 완전 Reference, 선택·검토·입력은 SnapshotTarget이다. ref ID 유일성, 정확 target/anchor, 부모 존재·동일 요소 DAG, 본문 `[[ref:ref_id]]`와 `<a id="passage_discovery"></a>`를 검사한다.
 
-baseline은 selected만 따른다. 적용 depends_on 불일치는 working 경고/release 구조 오류이고 과거 cites/compares/evidence 핀은 허용한다. continuity 기본 main, platform/mode는 OR 집합이고 빈 배열은 오류다. 완전한 전파·갱신 경고·release 승인·관점/시간/scope query는 후속 단계다.
+baseline은 selected만 따른다. 적용 depends_on 불일치는 working 경고/release 구조 오류이고 과거 cites/compares/evidence 핀은 허용한다. continuity 기본 main, platform/mode는 OR 집합이고 빈 배열은 오류다. 전파·갱신 경고·release 준비도는 [색인](INDEXING.md), 시점·관점·scope는 [도메인 조회](DOMAIN_WORKFLOW.md)를 따른다.
 
 지문 계약:
 
@@ -59,7 +55,7 @@ baseline은 selected만 따른다. 적용 depends_on 불일치는 working 경고
 - semantic model 1: kind + revision 메타/본문. created_at/created_by/body_path 제외, ID/parents/title/label/status/scope/본문/확장/ref 포함. 본문 LF 정규화.
 - aliases/tags 생략은 [], continuity 생략은 main. parents/aliases/tags/platform/mode는 정렬 집합, core references는 ref ID순, 그 외 배열은 순서 보존. JSON key 정렬, 문자열 원문 유지.
 - dependency manifest: depends_on을 따라 도달한 고정 target와 semantic digest를 ID/revision순으로 정렬한 SHA-256. cycle도 유한 계산. 미지원 의미 모델은 계산 차단.
-- 단계 2는 source/semantic/dependency와 review/context mapping의 migration attestation을 구현했다. 단계 4는 user review·고정 입력 digest의 release 준비도를 검사한다. 전체 통합 diff 승인 토큰은 단계 5다. review 파일의 digest 존재만으로 통합 권한을 부여하지 않는다.
+- 단계 2는 source/semantic/dependency와 review/context mapping의 migration attestation을 구현했다. 단계 4는 user review·고정 입력 digest의 release 준비도를 검사한다. 통합에는 실제 diff에 묶인 사용자 승인 토큰이 필요하다. review 파일의 digest 존재만으로 통합 권한을 부여하지 않는다.
 
 prepareChanges(snapshot, changeSet)는 expectedSnapshot/expectedDigest를 확인해 메모리 후보 전체를 검증한다. 디스크를 쓰지 않는다. 기존 revision/review/checkpoint 바이트 변경·삭제와 entity kind 변경을 차단한다. 새 revision을 추가해도 baseline은 자동 이동하지 않는다. 단계 2의 형식 변환은 별도 등록 engine에서 검증하며 이 API에 우회 boolean이나 임의 attestation 승인 경로를 추가하지 않았다.
 
@@ -67,9 +63,10 @@ loadCommittedProject/validateAgainstGit은 실제 Git tree/blob을 읽어 기준
 
 ## 실행과 fixture
 
+[개발 환경](DEVELOPMENT.md)에서 설치를 마친 뒤 실행한다.
+
 ```powershell
-npm ci
-npm run check
+npm run build
 npm run project:validate -- fixtures/valid-minimal
 npm run project:validate -- fixtures/narrative
 npm run project:validate -- fixtures/game-design
