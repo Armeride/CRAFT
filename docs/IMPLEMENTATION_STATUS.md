@@ -1,8 +1,8 @@
 # 구현 상태
 
-2026-12-27 · `codex/agent-metrics`의 [020](tasks/020-output-validation.md) 커밋 `c725735`를 기준으로 [021A 작업 인계와 후속 요청](tasks/021a-handoff.md)을 진행했다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
+2026-12-27 · `codex/agent-metrics`의 [021A](tasks/021a-handoff.md) 커밋 `ea88d8f`를 기준으로 [021B 읽기 전용 병렬 조사와 독립 검토 평가](tasks/021b-independent-review.md)를 진행했다. 현재 checkout은 `git log -1`과 `git status`로 확인한다.
 
-**다음 개발 작업은 [021B 읽기 전용 병렬 조사와 독립 검토 평가](tasks/021b-independent-review.md)다.** [에이전트 개선 계획](AGENT_ROADMAP.md)은 소설·설정집·게임에 공통으로 적용한다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 원본 대응을 읽기 전용으로 검사했다. 실제 이관은 진행하지 않았다. 021B 평가 후 [독립 이전 시험](MIGRATION_TRIAL.md) 절차를 따른다.
+**다음 단계는 [독립 이전 시험](MIGRATION_TRIAL.md)의 시작 조건 확인이다.** [에이전트 개선 계획](AGENT_ROADMAP.md)의 021B까지 평가를 마쳤다. 병렬 검토의 기본 도입은 보류했다. [GreatVoyage](GREATVOYAGE_ROADMAP.md)는 이전 후보이며 실제 이관과 정본 전환은 진행하지 않았다.
 
 ## 지원 범위
 
@@ -32,6 +32,7 @@
 | [019 검색 순위 개선](tasks/019-search-ranking.md) | 제목·별칭·소제목과 원문 관계를 반영한다. 추가 설정집 시험 두 건에서 관련 자료 3개와 5개가 각각 상위 10개에 들었다. 의미 검색은 미도입이다. |
 | [020 요청한 산출물과 근거 검증](tasks/020-output-validation.md) | 새 수동 작업에서 선택한 제목·고정 원문·전문 열람과 잔여 포인트를 확인한다. 재개 후에도 미해결 항목과 명시적 보완 1회 사용 여부를 확인한다. |
 | [021A 작업 인계와 후속 요청](tasks/021a-handoff.md) | 원문 구간에 고정한 사용자 요청과 처리 상태를 체크포인트에서 복원한다. 보류·재작업·통합 및 결과 미확인 실행을 구분한다. |
+| [021B 읽기 전용 병렬 조사와 독립 검토 평가](tasks/021b-independent-review.md) | 합성 사례 3개의 오류 6건을 두 방식 모두 찾았다. 독립 조사는 사례당 1회 더 읽었다. [ADR-031](adr/031-independent-review.md)에 따라 단일 실행을 유지한다. |
 
 ## 검증 근거와 남은 한계
 

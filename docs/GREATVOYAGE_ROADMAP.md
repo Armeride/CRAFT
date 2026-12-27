@@ -50,6 +50,15 @@ GitHub 트리와 Markdown 68개를 고정 커밋에서 읽었다. [참조 검사
 2. **세계와 경제** — [세계의 배치 자료](https://github.com/Armeride/GreatVoyage/blob/28f4d3ae1ceec231663cc00add54c10842887293/world/04_cross_system_data.md#L8-L22)와 [시장 효과 인계](https://github.com/Armeride/GreatVoyage/blob/28f4d3ae1ceec231663cc00add54c10842887293/world/04_cross_system_data.md#L345), [경제의 계산 규칙](https://github.com/Armeride/GreatVoyage/blob/28f4d3ae1ceec231663cc00add54c10842887293/economy/00_overview.md#L659)을 연결한다. 미기록 항구의 값을 임의 상속하지 않는다. 배치 자료만 선택한 작업에서 가격식 변경은 거부하고 별도 수정 요청으로 남긴다.
 3. **장기 퀘스트와 검토 이력** — [모험 퀘스트 평가](https://github.com/Armeride/GreatVoyage/blob/28f4d3ae1ceec231663cc00add54c10842887293/adventure_quests/homeric_epics/05_scope_review.md#L27-L59)의 중첩 경로를 해석하고, [자문과 팀장 처리](https://github.com/Armeride/GreatVoyage/blob/28f4d3ae1ceec231663cc00add54c10842887293/advisor/reviews/ADV-002_consistency-review.md#L14-L35)를 구별한다. [아이디어](https://github.com/Armeride/GreatVoyage/blob/28f4d3ae1ceec231663cc00add54c10842887293/ideas/README.md#L3-L4)는 채택 전까지 후보로 둔다. [아트](https://github.com/Armeride/GreatVoyage/blob/28f4d3ae1ceec231663cc00add54c10842887293/art/README.md#L38)는 asset_id를 보존하고 외부 이미지가 없으면 미확인으로 표시한다. Git 문서만 읽고 이미지 전환 완료로 처리하지 않는다.
 
+## 첫 시험 범위 제안
+
+[021B 합성 평가](tasks/021b-independent-review.md)를 마쳤다. 실제 시험은 [이전 시험 기록 양식](templates/migration-trial.md)을 복사하고 아래 후보에 대한 사용자 결정을 기록한 뒤 시작한다.
+
+- **GV-01 조리와 보급**. 분석 기준 커밋 `28f4d3ae1ceec231663cc00add54c10842887293`에서 `navigation/00_overview.md`, `characters/00_overview.md`, `naval_combat/00_overview.md`, `team/backlog.md` 네 문서를 선택하는 안이다. 마지막 문서는 검토 이력으로 구별한다. 작업 폴더의 미추적 파일은 이 커밋에 포함되지 않는다.
+- **시험자에게 줄 질문**. “조리 담당자가 없을 때 보급품 소비량이 어떻게 바뀌는지 설명하고, 식량을 아끼는 경우와 위치별 규칙이 서로 맞는지 확인해 주세요. 확정한 내용과 아직 남아 있는 제안을 나누어 주세요.”
+- **진행 담당자의 판정**. 위 첫 사례의 원문 구간과 처리 이력을 대조한다. 4개 문서 밖으로 나가는 참조는 선택 범위 밖으로 표시하고, 새 누락과 잘못된 연결을 구별한다. 전체 68개 문서의 집계 수치를 부분 시험에 적용하지 않는다. 미등록 계산의 근거와 수치 검산을 구분한다.
+- **시작 전 결정**. 실제 시험에 제공할 자료와 실행기, 격리 복사본 위치 및 허용할 쓰기를 정한다. 원본과 분리된 복사본의 범위가 승인 내용과 일치하는지 먼저 확인한다. 시험자에게 채점표나 임의 우회 방법을 미리 전달하지 않는다.
+
 ## 이 프로젝트를 실제로 이관할 때
 
 [독립 이전 시험](MIGRATION_TRIAL.md)과 [인계 양식](templates/migration-trial.md)을 사용한다. 한 단계에서 문제가 생기면 우회하거나 다른 사례로 넘어가지 않는다.
