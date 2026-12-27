@@ -272,7 +272,7 @@
   "events.connected": "Live updates connected",
   "events.retrying": "Reconnecting updates",
   "library.narrative": "Enable novel character and scene types",
-  "errors.RATE_LIMIT_EXCEEDED": "Too many import requests. Try again shortly.",
+  "errors.RATE_LIMIT_EXCEEDED": "Too many requests. Try again shortly.",
   "errors.EXTENSION_REQUIRED": "Enable the project extension required by this element kind.",
   "errors.EXTENSION_DATA_REQUIRED": "Supply the required extension data for this element kind.",
   "errors.KIND_UNSUPPORTED": "Choose an element kind supported by this project.",

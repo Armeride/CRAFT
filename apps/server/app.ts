@@ -95,10 +95,10 @@ export async function createWebApp(options: WebOptions) {
     finally { await index.close(); }
   });
   await registerDraftRoutes(app, { appData: options.appData, tasks, withIndex, authorize, changed });
+  await app.register(rateLimit, { global: false, hook: 'preHandler' });
   await registerManualRoutes(app, { appData: options.appData, authorize, changed, withProject });
   registerEventRoute(app, events, authorize);
   await registerConflictRoutes(app, { appData: options.appData, authorize, withProject });
-  await app.register(rateLimit, { global: false, hook: 'preHandler' });
   await registerLibraryRoutes(app, { appData: options.appData, authorize, changed, withProject, attach: async id => { await addProject(id); return choices.get(id)!; } });
   await registerAgentRoutes(app, { appData: options.appData, port: options.port, authorize, changed, ...(options.agentAdapters ? { adapters: options.agentAdapters } : {}) });
   if (options.webRoot) { await app.register(staticFiles, { root: options.webRoot, index: ['index.html'], cacheControl: false }); }

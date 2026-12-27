@@ -22,6 +22,7 @@ export async function registerManualRoutes(app: FastifyInstance, options: Option
     Params: { id: string; proposalId: string };
     Querystring: { snapshot: string; baselineId: string; change: string; parent?: string };
   }>('/api/runs/:id/proposals/:proposalId', {
+    preHandler: app.rateLimit({ max: 60, timeWindow: 60_000 }),
     schema: {
       params: { ...params, required: ['id', 'proposalId'], properties: { id: identifier, proposalId: identifier } },
       querystring: { type: 'object', additionalProperties: false, required: ['snapshot', 'baselineId', 'change'],

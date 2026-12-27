@@ -1,5 +1,5 @@
 import type { ImportReport } from '../../packages/tasks/src/import-contracts.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { createWebApp } from './app.js';
 import { commitFixture, indexFixture, removeIndexFixture } from '../../packages/indexer/src/test-helpers.js';
@@ -107,6 +107,27 @@ describe('manual HTTP boundary and recovery', () => {
     expect(await readFile(join(root, 'entities', selected.entityId, 'revisions', selected.revisionId, 'import-map.json'), 'utf8')).toContain('missingAnchor');
     expect(await repositoryGuard(f.root)).toEqual(before);
   }, 90000);
+  it('limits proposal lookups before resolving run IDs and resets after one minute', async () => {
+    const f = await setup();
+    const lookup = (index: number) => f.send(
+      '/api/runs/run_' + String(index) + '/proposals/proposal_' + String(index) +
+      '?baselineId=baseline_main&change=0&snapshot=' + '0'.repeat(64),
+    );
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const replies = await Promise.all(Array.from({ length: 60 }, (_, index) => lookup(index)));
+      expect(replies.every(reply => reply.statusCode === 400)).toBe(true);
+      const blocked = await lookup(60);
+      expect(blocked.statusCode).toBe(429);
+      expect(blocked.headers['retry-after']).toBe('60');
+      expect(blocked.json()).toMatchObject({ code: 'RATE_LIMIT_EXCEEDED', retryable: true });
+      expect((await f.send('/api/library/import', { registrationId: 'reg_missing', paths: ['README.md'], name: 'Import' })).statusCode).toBe(403);
+      vi.advanceTimersByTime(60_000);
+      expect((await lookup(61)).statusCode).toBe(400);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 120000);
   it('limits bursts of import requests while keeping other library routes available', async () => {
     const f = await setup();
     const body = { registrationId: 'reg_missing', paths: ['README.md'], name: 'Import' };
